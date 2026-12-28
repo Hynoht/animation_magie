@@ -18,6 +18,9 @@ h1 { font-weight: 800; font-stretch: 75%; font-size: clamp(3rem, 10.5vw, 9.5rem)
 .actions .quiet { background: rgb(5 8 11 / .55); color: var(--ink); box-shadow: inset 0 0 0 1px rgb(243 241 236 / .45); }
 .actions .quiet:hover { background: rgb(243 241 236 / .16); }
 .actions button:disabled { opacity: .55; cursor: progress; }
+#compat { max-width: 30em; margin-top: 4px; padding: 14px 18px; border-radius: 14px; background: rgb(12 18 23 / .85); }
+#compat a, #compat button { display: inline-block; margin-top: 10px; padding: 10px 16px; border-radius: 999px; background: #f3f1ec; color: #0c1217; font: inherit; font-weight: 600; text-decoration: none; }
+#compat[hidden], #compat [hidden] { display: none; }
 #status { min-height: 1.5em; margin-top: 14px; color: #ffc9a8; }
 .note { font-size: .875rem; color: var(--dim); max-width: 46em; text-wrap: balance; }
 

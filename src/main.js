@@ -26,8 +26,9 @@ const QUALITY = [
   { name: 'Équilibré', particles: 160, simH: 112, dyeH: 288, pressure: 10, maxH: 648,  fps: 60, detect: 30 },
   { name: 'Maximum',   particles: 256, simH: 160, dyeH: 432, pressure: 16, maxH: 1080, fps: 60, detect: 30 },
 ];
-let level = 1;
-try { level = clamp(+(params.get('q') ?? localStorage.getItem('qualite') ?? 1) || 0, 0, 2); } catch { /* stockage bloqué */ }
+const phone = matchMedia('(pointer: coarse) and (hover: none)').matches;
+let level = phone ? 0 : 1;
+try { level = clamp(+(params.get('q') ?? localStorage.getItem('qualite') ?? level) || 0, 0, 2); } catch { /* stockage bloqué */ }
 let scale = 1; // réduction automatique de la résolution si la machine peine
 
 // ---------------------------------------------------------------- Scène
@@ -509,10 +510,10 @@ $('#start').onclick = async () => {
   } catch (e) {
     console.error(e);
     status.textContent = {
-      NotAllowedError: 'Accès à la caméra refusé. Autorise-la via l’icône à gauche de l’adresse, puis réessaie.',
+      NotAllowedError: document.body.dataset.app ? `${document.body.dataset.app} bloque la caméra. Suis les indications ci-dessous pour ouvrir le site dans ton navigateur.` : 'Accès à la caméra refusé. Autorise-la via l’icône à gauche de l’adresse, puis réessaie.',
       NotFoundError: 'Aucune caméra détectée. Branche-la puis réessaie, ou joue à la souris.',
       NotReadableError: 'La caméra est utilisée par une autre application. Ferme-la puis réessaie.',
-    }[e.name] ?? (e.message === 'insecure' ? 'La caméra exige l’adresse http://localhost:8000. Lance start.sh.' : `La détection des mains n’a pas pu démarrer (${e.message}).`);
+    }[e.name] ?? (e.message === 'nocamera' ? 'Ce navigateur ne donne pas accès à la caméra. Ouvre le site dans Chrome ou Safari, à jour.' : `La détection des mains n’a pas pu démarrer (${e.message}).`);
   } finally { btn.disabled = false; $('#intro').classList.remove('busy'); }
 };
 $('#mouse').onclick = () => { countVisit(); sound.start(); warmUp(); begin('mouse'); };
