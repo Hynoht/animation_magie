@@ -10,6 +10,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
+        # comme en ligne : aucun envoi vers un autre site (télémétrie de MediaPipe comprise)
+        self.send_header("Content-Security-Policy", "connect-src 'self'")
         super().end_headers()
 
     def log_message(self, *args):

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Visites</title>
+<style>
+  body { margin: 0; background: #081018; color: #f3f1ec; font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: auto; padding: 2.5rem 1.25rem; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.1rem; margin-top: 2.5rem; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1.5rem; }
+  dt { color: #a9b4bb; font-size: .9rem; } dd { margin: 0; font-size: 2rem; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; } th { text-align: left; font-weight: 400; color: #a9b4bb; font-size: .9rem; }
+  td, th { padding: .45rem .5rem .45rem 0; border-bottom: 1px solid #1d2a34; } .n { text-align: right; font-variant-numeric: tabular-nums; }
+  input, button { font: inherit; padding: .5rem .8rem; border-radius: .4rem; border: 1px solid #44525c; background: #121d26; color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Visites du site</h1>
+  <form hidden><label>Clé d’accès <input type="password" autocomplete="current-password" required></label> <button>Afficher</button></form>
+  <p id="message" role="status"></p>
+  <div id="result" hidden>
+    <dl><div><dt>Utilisateurs</dt><dd id="users"></dd></div><div><dt>Visites</dt><dd id="visits"></dd></div><div><dt>Visites aujourd’hui</dt><dd id="today"></dd></div><div><dt>Pays</dt><dd id="lands"></dd></div></dl>
+    <h2>Par pays</h2><table><thead><tr><th>Pays</th><th class="n">Utilisateurs</th><th class="n">Visites</th></tr></thead><tbody id="countries"></tbody></table>
+    <h2>30 derniers jours actifs</h2><table><thead><tr><th>Jour</th><th class="n">Nouveaux</th><th class="n">Visites</th></tr></thead><tbody id="days"></tbody></table>
+  </div>
+</main>
+<script type="module" src="src/stats.js"></script>
+</body>
+</html>

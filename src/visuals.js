@@ -154,8 +154,51 @@ export function createSigil() {
   return { mesh, u };
 }
 
+// ---- Mandala de Tao (kind 0 : rond, carrés entrelacés) et sceau carré (kind 1), en étincelles ambrées ----
+export function createMandala(kind) {
+  const u = { uTime: { value: 0 }, uI: { value: 0 }, uKind: { value: kind } };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({
+    ...ADD, side: THREE.DoubleSide, uniforms: u,
+    vertexShader: 'varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: /* glsl */`
+      varying vec2 vP; uniform float uTime,uI; uniform int uKind; ${NOISE}
+      const float TAU=6.2831853;
+      vec2 rot(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(c*p.x-s*p.y,s*p.x+c*p.y); }
+      float line(float d,float w){ float a=fwidth(d)*1.1+w; return smoothstep(a,a*.2,abs(d))+.035*exp(-abs(d)*30.); }
+      float box(vec2 p){ return max(abs(p.x),abs(p.y)); }
+      float glyph(vec2 c,float id){ if(c.y<=0.||c.y>=1.||c.x<=.15||c.x>=.85) return 0.;
+        vec2 k=floor(vec2((c.x-.15)/.7*3.,c.y*5.)); return step(.46,hash21(k+id*7.3)); }
+      void main(){
+        float r=length(vP),a=atan(vP.y,vP.x),t=uTime,g=0.;
+        // le sceau se dessine d'un trait, puis ses pièces se mettent à tourner
+        float draw=step(fract(a/TAU+.25),smoothstep(0.,.8,uI)*1.02),in_=smoothstep(.35,1.,uI);
+        if(uKind==0){ if(r>1.25) discard;
+          g+=(line(r-.99,.005)+line(r-.84,.003))*draw+line(r-.36,.004)*in_+line(r-.12,.003)*in_;
+          for(int i=0;i<2;i++){ float s=i==0?1.:-1.; vec2 q=rot(vP,t*.3*s+float(i)*.7854);
+            float b=box(q); g+=(line(b-.594,.004)+.6*line(b-.55,.002))*in_*step(r,.85);
+            vec2 m=rot(vP,-t*.55*s+float(i)*.7854); g+=line(box(m)-.255,.003)*in_; }
+          float n=36.,ga=(a+t*.15)/TAU*n; g+=glyph(vec2(fract(ga),(r-.865)/.10),floor(ga))*.7*draw;
+          vec2 k=rot(vP,t*.3); float sp=abs(sin(atan(k.y,k.x)*4.)); g+=smoothstep(.06,.0,sp*r)*step(.36,r)*step(r,.84)*.45*in_;
+        } else { float b=box(vP); if(b>1.25) discard;
+          g+=(line(b-1.,.006)+line(b-.83,.003))*draw+line(b-.62,.003)*in_;
+          vec2 e=abs(vP.x)>abs(vP.y)?vec2(vP.y,abs(vP.x)):vec2(vP.x,abs(vP.y)); // bandeau de glyphes sur chaque côté
+          float gx=e.x*8.+t*.5; g+=glyph(vec2(fract(gx),(e.y-.855)/.12),floor(gx)+floor(sign(vP.x+vP.y))*9.)*.7*draw;
+          for(int i=0;i<3;i++){ float f=float(i); vec2 q=rot(vP,(i==1?-1.:1.)*t*(.25+f*.2)+f*.5236); g+=line(box(q)-(.44-f*.12),.0035)*in_; }
+          vec2 q=abs(vP); g+=line(abs(q.x-q.y),.003)*step(.62,b)*step(b,.83)*in_; // onglets des angles
+          vec2 c=fract(vP*5.)-.5; g+=.10*smoothstep(.04,.0,min(abs(c.x),abs(c.y)))*step(b,.62)*in_;
+        }
+        float fire=.55+.9*vnoise(vP*14.+vec2(0.,-t*5.)),R=uKind==0?r:box(vP);
+        vec3 col=mix(vec3(1.7,.34,.03),vec3(2.4,1.25,.35),clamp(g*fire*.6,0.,1.))*g*fire*.62;
+        col+=vec3(.5,.14,.02)*(exp(-R*R*2.5)*.04+exp(-abs(R-1.)*16.)*.22*fire);
+        gl_FragColor=vec4(col*smoothstep(0.,.5,uI)*smoothstep(1.25,1.1,R),1.);
+      }`,
+  }));
+  mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false;
+  return { mesh, u };
+}
+
 // ---- Rubans lumineux : os des mains et éclairs (un seul appel de dessin) ----
-const MAX_SEG = 1100;
+const MAX_SEG = 3200;
 export class Ribbons {
   constructor() {
     const g = this.geo = new THREE.BufferGeometry();
@@ -174,7 +217,7 @@ export class Ribbons {
       fragmentShader: 'varying vec3 vC; varying float vX; void main(){ float x=abs(vX); gl_FragColor=vec4(vC*(exp(-x*x*60.)*1.6+exp(-x*4.5)*.22*(1.-x)),1.); }',
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.n = 0;
-    this.bolts = [];
+    this.bolts = []; this.layers = []; // layers : dessins ajoutés par les sorts à chaque image
   }
 
   seg(ax, ay, az, bx, by, bz, w, c, k) {
@@ -222,6 +265,7 @@ export class Ribbons {
         const A = b.pts[i - 1], B = b.pts[i]; this.seg(A.x, A.y, A.z, B.x, B.y, B.z, b.width, b.color, k);
       }
     }
+    for (const draw of this.layers) draw(this);
     this.geo.setDrawRange(0, this.n * 6);
     for (const [name, arr] of [['position', this.pos], ['color', this.col]]) {
       const at = this.geo.attributes[name]; at.clearUpdateRanges(); at.addUpdateRange(0, Math.min(arr.length, this.n * 12)); at.needsUpdate = this.n > 0;

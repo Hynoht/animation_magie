@@ -3,12 +3,13 @@
 const MEMORY = 2.6; // secondes
 
 export class Tracer {
-  constructor(full, minRadius, share) { Object.assign(this, { full, minRadius, share }); this.clear(); }
+  constructor(full, minRadius, share, round = 0.38) { Object.assign(this, { full, minRadius, share, round }); // round : 1 = cercle parfait
+    this.clear(); }
   clear() { this.p = []; this.progress = 0; this.x = this.y = 0; this.r = 0.4; }
 
   push(x, y, ok, t) {
     const last = this.p[this.p.length - 1];
-    if (last && t - last.t < 0.03) return;
+    if (last && t - last.t < 0.02) return;
     if (last && t - last.t > 0.7) this.p = [];
     this.p.push({ x, y, ok, t });
   }
@@ -32,7 +33,7 @@ export class Tracer {
         prev = a;
       }
       const mean = (xx + yy) / 2, diff = Math.hypot((xx - yy) / 2, xy), r = Math.sqrt((xx + yy) / m);
-      if (r < this.minRadius || Math.sqrt(Math.max(0, mean - diff) / (mean + diff)) < 0.38) continue; // trop petit, ou simple aller-retour
+      if (r < this.minRadius || Math.sqrt(Math.max(0, mean - diff) / (mean + diff)) < this.round) continue; // trop petit, ou simple aller-retour
       if (Math.abs(turn) < path * 0.72) continue; // le mouvement doit tourner toujours dans le même sens
       const k = Math.min(1, Math.abs(turn) / this.full);
       if (k > this.progress) Object.assign(this, { progress: k, x: cx, y: cy, r });
