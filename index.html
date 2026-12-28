@@ -19,7 +19,8 @@
     <button id="mouse" type="button" class="quiet">Jouer à la souris</button>
   </div>
   <p id="status" role="status"></p>
-  <p class="note">L’image de ta caméra est analysée sur ton ordinateur et n’est jamais envoyée. Le site compte ses visites par pays, sans cookie, ni adresse IP enregistrée, ni identifiant. L’expérience contient des éclairs et des flashs lumineux.</p>
+  <div id="compat" hidden><p></p><a hidden>Ouvrir dans Chrome</a> <button type="button" hidden>Copier le lien</button></div>
+  <p class="note">L’image de ta caméra est analysée sur ton appareil et n’est jamais envoyée. Le site compte ses visites par pays, sans cookie, ni adresse IP enregistrée, ni identifiant. L’expérience contient des éclairs et des flashs lumineux.</p>
 </main>
 
 <div id="hud">
@@ -86,6 +87,7 @@
   <p>Enchaîne-les : ouvre un portail puis abats les mains, et les météores en jailliront. Sous boucliers, pousse la paume vers la caméra pour une onde de choc décuplée.</p>
   <button id="spells-close" type="button">Reprendre</button>
 </dialog>
+<script src="src/compat.js"></script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

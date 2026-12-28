@@ -11,7 +11,8 @@ La détection des mains tourne sur le GPU ; `?delegate=CPU` la force sur le proc
 | Fichier | Rôle |
 |---|---|
 | `src/main.js` | gestes -> pouvoirs, boucle, qualité, interface |
-| `src/hands.js`, `src/hand-worker.js` | webcam, détection, lissage, classification des gestes |
+| `src/compat.js` | conseils quand le navigateur ne convient pas (Instagram, trop ancien) |
+| `src/hands.js`, `src/hand-worker.js`, `src/detector.js` | webcam, détection, lissage, classification des gestes |
 | `src/fluid.js` | simulation de fluide sur GPU |
 | `src/particles.js` | particules 3D sur GPU, formes, serpent, tornades |
 | `src/visuals.js` | webcam rééclairée, orbes, sceaux, éclairs |

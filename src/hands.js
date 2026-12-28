@@ -158,7 +158,7 @@ export class Hands {
   }
 
   async start(onStatus) {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('insecure');
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocamera');
     onStatus('Autorise la caméra dans ton navigateur…');
     // 640×480 à 30 i/s : suffisant pour l'image assombrie et bien plus léger que la HD
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -172,21 +172,33 @@ export class Hands {
     await v.play();
     onStatus('Éveil de la reconnaissance des mains…');
     try {
-      await new Promise((resolve, reject) => {
+      try { await this.connect(true); } catch (e) { // certains téléphones refusent le modèle dans un worker : on le fait tourner dans la page
+        console.warn(e); this.worker?.terminate(); await this.connect(false);
+      }
+    } catch (e) { this.stop(); throw e; }
+  }
+
+  connect(background) {
+    return new Promise((resolve, reject) => {
+      const receive = data => {
+        if (data.type === 'ready') { this.delegate = data.delegate; this.background = background; resolve(); }
+        else if (data.type === 'fatal') reject(new Error(data.message));
+        else if (data.type === 'mask') this.onMask?.(data);
+        else if (data.type === 'maskError') { console.warn(data.message); this.noMask = true; } // les clones se limitent alors aux effets
+        else {
+          this.busy = false;
+          if (data.type === 'hands') this.receive(data); else console.warn(data.message);
+        }
+      };
+      if (background) {
         this.worker = new Worker(new URL(`./hand-worker.js?delegate=${this.wanted}`, import.meta.url), { type: 'module' });
         this.worker.onerror = e => reject(new Error(e.message || 'worker'));
-        this.worker.onmessage = ({ data }) => {
-          if (data.type === 'ready') { this.delegate = data.delegate; resolve(); }
-          else if (data.type === 'fatal') reject(new Error(data.message));
-          else if (data.type === 'mask') this.onMask?.(data);
-          else if (data.type === 'maskError') { console.warn(data.message); this.noMask = true; } // les clones se limitent alors aux effets
-          else {
-            this.busy = false;
-            if (data.type === 'hands') this.receive(data); else console.warn(data.message);
-          }
-        };
-      });
-    } catch (e) { this.stop(); throw e; }
+        this.worker.onmessage = ({ data }) => receive(data);
+      } else import('./detector.js').then(async d => {
+        this.worker = { postMessage: data => { d.handle(data); }, terminate() {} };
+        await d.init(receive, this.wanted);
+      }).catch(reject);
+    });
   }
 
   stop() {
@@ -212,7 +224,8 @@ export class Hands {
     if (nowMs - this.lastSent < wait - 9) return;
     this.busy = true; this.lastSent = nowMs; this.lastVideoTime = v.currentTime;
     const at = nowMs - this.frameAt < 100 ? Math.min(nowMs, this.frameAt) : nowMs;
-    createImageBitmap(v, { resizeWidth: this.inputWidth, resizeHeight: Math.round((this.inputWidth * v.videoHeight) / v.videoWidth) })
+    const k = this.inputWidth / Math.max(v.videoWidth, v.videoHeight); // téléphone tenu debout : l'image est en hauteur
+    createImageBitmap(v, { resizeWidth: Math.round(k * v.videoWidth), resizeHeight: Math.round(k * v.videoHeight) }).catch(() => createImageBitmap(v))
       .then(frame => this.worker ? this.worker.postMessage({ frame, time: nowMs, at, segment: this.segment && !this.noMask }, [frame]) : frame.close())
       .catch(() => { this.busy = false; });
   }
