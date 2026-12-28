@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Cadence : le piano qui suit ta musique</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%232f66ff'/><rect x='4' y='4' width='11' height='11' rx='2' fill='%230c0d12'/><rect x='17' y='17' width='11' height='11' rx='2' fill='%230c0d12'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="menu">
+<main id="menu">
+  <h1>Cadence</h1>
+  <p class="lead">Choisis un morceau. Les tuiles tombent sur son rythme, à toi de les jouer.</p>
+  <div class="pick">
+    <label class="file"><input id="file" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac"><b>Importer un MP3</b><span>ou dépose-le n’importe où sur la page</span></label>
+    <form id="yt"><label for="link">Lien YouTube</label><div><input id="link" type="text" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"><button type="submit">Charger</button></div></form>
+    <button id="demo" type="button" class="text">Essayer avec le morceau de démonstration</button>
+  </div>
+  <p id="status" role="status"></p>
+  <fieldset class="levels"><legend>Difficulté</legend>
+    <label><input type="radio" name="niveau" value="facile"><span>Facile</span></label><label><input type="radio" name="niveau" value="normal"><span>Normal</span></label><label><input type="radio" name="niveau" value="difficile"><span>Difficile</span></label>
+  </fieldset>
+  <details><summary>Réglages</summary>
+    <label>Vitesse de chute <output id="speed-out"></output><input id="speed" type="range" min="1" max="5" step="1"></label>
+    <label>Décalage du son <output id="shift-out"></output><input id="shift" type="range" min="-250" max="250" step="5"></label>
+    <p>Avec un casque Bluetooth, le son arrive en retard : baisse le décalage si le jeu te dit souvent « Un peu tard ».</p>
+  </details>
+  <p class="keys">Touches <kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd>, souris ou doigts. <kbd>Échap</kbd> met en pause.</p>
+</main>
+
+<section id="stage">
+  <canvas id="board" aria-label="Plateau de jeu à quatre colonnes"></canvas>
+  <button id="pause-btn" type="button">Pause</button>
+  <div id="pause" class="veil" hidden><h2>Pause</h2><button id="resume" type="button" class="main">Reprendre</button><button id="retry" type="button">Recommencer</button><button type="button" class="quit">Changer de morceau</button></div>
+  <div id="result" class="veil"><p id="r-title"></p><div id="stars" role="img"></div><p id="final"></p><p id="record"></p><p id="stats"></p><p id="r-note"></p>
+    <fieldset class="levels"><legend>Difficulté</legend><label><input type="radio" name="niveau2" value="facile"><span>Facile</span></label><label><input type="radio" name="niveau2" value="normal"><span>Normal</span></label><label><input type="radio" name="niveau2" value="difficile"><span>Difficile</span></label></fieldset>
+    <button id="again" type="button" class="main">Rejouer</button><button type="button" class="quit">Changer de morceau</button></div>
+</section>
+
+<aside id="side">
+  <div id="player"></div>
+  <p id="title"></p>
+  <div id="setup">
+    <h2>Première écoute</h2>
+    <p>YouTube ne laisse pas lire son rythme à l’avance. Cadence peut écouter le son de cet onglet pendant que tu joues : les tuiles arrivent après quelques secondes.</p>
+    <button id="listen" type="button" class="main">Écouter et jouer</button>
+    <p class="hint">Dans la fenêtre du navigateur, choisis « Cet onglet » et laisse le partage de l’audio activé. Le son reste sur ton ordinateur.</p>
+    <button id="tap" type="button">Donner le rythme moi-même</button>
+    <button type="button" class="quit text">Retour</button>
+    <p id="setup-status" role="status"></p>
+  </div>
+</aside>
+<div id="dropzone" aria-hidden="true">Dépose ton morceau</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

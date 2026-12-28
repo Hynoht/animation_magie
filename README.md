@@ -21,3 +21,7 @@ Aucune installation ni connexion : les bibliothèques et le modèle sont dans `v
 | `src/audio.js` | son synthétisé |
 
 Seuils des gestes : `classify()` dans `src/hands.js`. Niveaux de qualité : `QUALITY` dans `src/main.js`.
+
+## Aussi dans ce dépôt
+
+[Cadence](cadence/) : un jeu de tuiles façon piano qui suit le rythme d'un MP3 ou d'une vidéo YouTube (`cadence/start.sh`, puis http://localhost:8001).

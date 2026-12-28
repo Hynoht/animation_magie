@@ -1,0 +1,39 @@
+@font-face { font-family: "Big Shoulders"; src: url(fonts/big-shoulders.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+:root { --ink: #0c0d12; --paper: #fff; --blue: #2f66ff; --soft: #eef1f8; --mute: #555b6b; }
+* { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
+html, body { height: 100%; } body { background: var(--paper); color: var(--ink); font: 400 17px/1.5 Figtree, system-ui, sans-serif; display: grid; grid-template: 100dvh / minmax(0, 1fr) min(42vw, 62vh); overflow: hidden; }
+button, input { font: inherit; color: inherit; } button { cursor: pointer; border: 0; background: var(--soft); border-radius: 10px; padding: 12px 20px; font-weight: 650; } button:hover { background: #dde3f1; }
+.main { background: var(--ink); color: #fff; } .main:hover { background: #2a2d3a; } .text { background: none; padding: 6px 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } .text:hover { background: none; color: var(--blue); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+h1 { font: 900 clamp(5rem, 13vw, 12rem)/.8 "Big Shoulders"; letter-spacing: -.02em; margin-left: -.03em; } h2 { font: 900 2.6rem/1 "Big Shoulders"; }
+
+#menu { padding: clamp(20px, 5vh, 56px) clamp(20px, 5vw, 76px); overflow: auto; display: flex; flex-direction: column; gap: 20px; justify-content: safe center; }
+.lead { font-size: 1.2rem; max-width: 30em; }
+.pick { display: grid; gap: 14px; max-width: 560px; }
+.file { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; background: var(--ink); color: #fff; border-radius: 12px; padding: 20px 24px; cursor: pointer; transition: background .2s; } .file:hover { background: var(--blue); } .file b { font-size: 1.25rem; } .file:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#yt label { font-weight: 650; } #yt div { display: flex; gap: 8px; margin-top: 4px; } #yt input { flex: 1; min-width: 0; border: 2px solid var(--ink); border-radius: 10px; padding: 11px 14px; background: #fff; } #yt input::placeholder { color: #6d7384; }
+#demo { justify-self: start; } #status { min-height: 1.5em; font-weight: 600; color: var(--blue); max-width: 560px; } #status.bad, #setup-status { color: #c02a14; font-weight: 600; } .busy .pick { opacity: .45; pointer-events: none; }
+.levels { border: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; } .levels legend { font-weight: 650; margin-bottom: 4px; } .levels input { position: absolute; opacity: 0; } .levels span { display: block; padding: 9px 18px; border-radius: 10px; background: var(--soft); font-weight: 600; cursor: pointer; } .levels :checked + span { background: var(--blue); color: #fff; } .levels :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+details { max-width: 560px; } summary { cursor: pointer; font-weight: 650; width: max-content; } details label { display: grid; grid-template-columns: 1fr auto; margin-top: 12px; } details input { grid-column: 1 / -1; accent-color: var(--blue); } output { font-variant-numeric: tabular-nums; color: var(--mute); } details p, .keys, .hint { color: var(--mute); font-size: .95rem; } details p { margin-top: 10px; }
+kbd { font: 700 .85rem Figtree; background: var(--soft); color: var(--ink); border-radius: 6px; padding: 3px 8px; margin: 0 2px; }
+
+#stage { position: relative; grid-column: 2; grid-row: 1; background: var(--blue); min-height: 0; } #board { width: 100%; height: 100%; display: block; touch-action: none; }
+#side { display: none; } #pause-btn { display: none; position: absolute; top: 16px; right: 12px; padding: 7px 13px; font-size: .9rem; background: rgb(12 13 18 / .55); color: #fff; } #pause-btn:hover { background: var(--ink); }
+.veil { position: absolute; inset: 0; background: rgb(255 255 255 / .96); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 24px; text-align: center; overflow: auto; } #result { display: none; } .veil button { min-width: 230px; }
+#final { font: 900 clamp(4rem, 12vh, 7.5rem)/.9 "Big Shoulders"; } #r-title { font-weight: 650; max-width: 100%; overflow-wrap: anywhere; } #stats { max-width: 24em; text-wrap: balance; } #record, #r-note { font-weight: 650; color: var(--blue); }
+#stars { display: flex; gap: 10px; } #stars i { width: 46px; height: 46px; background: #d6dbe7; clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 58%, 81% 95%, 50% 73%, 19% 95%, 31% 58%, 0 36%, 38% 36%); } #stars .on { background: #ffb300; } #result .levels { justify-content: center; margin: 6px 0; } #result legend { margin-inline: auto; }
+
+body:is([data-view=play], [data-view=result]) { grid-template-columns: 1fr; background: var(--ink); } body:is([data-view=play], [data-view=result]) #menu { display: none; } body:is([data-view=play], [data-view=result]) #stage { grid-column: 1; justify-self: center; width: min(100vw, 68vh); }
+[data-view=play] #pause-btn { display: block; } [data-view=result] #result { display: flex; }
+/* YouTube : la vidéo reste visible à côté du plateau, jamais recouverte */
+body.video:not([data-view=menu]) { grid-template-columns: minmax(0, 1fr) minmax(320px, 40vw); background: #fff; } body.video:not([data-view=menu]) #stage { grid-column: 1; width: min(100%, 68vh); justify-self: center; } body.video:not([data-view=menu]) #side { display: flex; }
+body.video[data-view=setup] #menu { display: none; }
+#side { grid-column: 2; grid-row: 1; flex-direction: column; gap: 14px; padding: 20px 20px 20px 0; overflow: auto; } #player { width: 100%; aspect-ratio: 16 / 9; background: var(--ink); flex: none; } #player iframe { display: block; width: 100%; height: 100%; border: 0; } #title { font-weight: 650; }
+#setup { display: none; } [data-view=setup] #setup { display: grid; gap: 12px; justify-items: start; max-width: 34em; }
+#dropzone { display: none; } .drop #dropzone { position: fixed; inset: 0; display: grid; place-content: center; background: var(--blue); color: #fff; font: 900 5rem/1 "Big Shoulders"; z-index: 5; text-align: center; pointer-events: none; }
+@media (max-width: 760px) {
+  body[data-view=menu] { grid-template-columns: 1fr; } [data-view=menu] #stage { display: none; } #menu { padding: 24px 20px; }
+  body.video:not([data-view=menu]) { grid-template: auto minmax(0, 1fr) / 1fr; } body.video:not([data-view=menu]) #side { grid-area: 1 / 1; padding: 0; } body.video:not([data-view=menu]) #stage { grid-area: 2 / 1; width: 100%; } [data-view=play] #title, [data-view=result] #title { display: none; } #player { min-height: 200px; } [data-view=setup] #stage { display: none; } [data-view=setup] #setup, [data-view=setup] #title { padding: 0 20px; }
+}
