@@ -15,7 +15,7 @@ Aucune installation ni connexion : les bibliothèques et le modèle sont dans `v
 | `src/particles.js` | particules 3D sur GPU, formes, serpent, tornades |
 | `src/visuals.js` | webcam rééclairée, orbes, sceaux, éclairs |
 | `src/spells.js` | sorts : détection des enchaînements et effets |
-| `src/jutsu.js` | techniques inspirées de Naruto |
+| `src/jutsu.js` | techniques inspirées de Naruto, dont le multiclonage détouré |
 | `src/tracer.js` | reconnaissance des cercles |
 | `src/tutorial.js` | tutoriel animé et retour caméra |
 | `src/audio.js` | son synthétisé |

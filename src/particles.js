@@ -74,7 +74,9 @@ void main(){
   }
   if(life<=0.){
     float rate= tor>=0?6.: held?5.: mode==1?HV.w:0.;
-    if(rnd.x<rate*dt){
+    int hit=-1; for(int i=0;i<2;i++) if(uBlast[i].w>0.&&rnd.w<.45) hit=i;
+    if(hit>=0){ p=uBlast[hit].xyz+(rnd.xyz-.5)*.16; v=vec3(0.); life=.7+.3*rnd.z; elem=S.y; } // une explosion crée sa propre matière
+    else if(rnd.x<rate*dt){
       int k=int(rnd.y*6.); if(k==5&&rnd.z<.5) k=int(rnd.w*5.);
       p=uTips[o*6+min(k,5)]+(rnd.zwx-.5)*.05;
       v=HV.xyz*(.25+.45*rnd.w)+(rnd.yzw-.5)*.5;

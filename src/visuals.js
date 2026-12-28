@@ -231,9 +231,28 @@ export class Ribbons {
 
 // ---- Passe finale : aberration chromatique, secousse, vignette, grain ----
 export const FinalShader = {
-  uniforms: { tDiffuse: { value: null }, uShake: { value: new THREE.Vector2() }, uTime: { value: 0 }, uAb: { value: 0 }, uAspect: { value: 1 }, uMirror: { value: 0 }, uChrono: { value: 0 }, uClone: { value: new THREE.Vector2() } },
+  uniforms: { tDiffuse: { value: null }, uShake: { value: new THREE.Vector2() }, uTime: { value: 0 }, uAb: { value: 0 }, uAspect: { value: 1 }, uMirror: { value: 0 }, uChrono: { value: 0 }, uClone: { value: new THREE.Vector4() },
+    tMask: { value: null }, uHasMask: { value: 0 }, uCover: { value: new THREE.Vector2(1, 1) } },
   vertexShader: FULLSCREEN_VERT,
-  fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 uShake; uniform float uTime,uAb,uAspect,uMirror,uChrono; uniform vec2 uClone; // centre, présence
+  fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 uShake; uniform float uTime,uAb,uAspect,uMirror,uChrono; uniform vec4 uClone; // centre, présence, armée, âge
+    uniform sampler2D tMask; uniform float uHasMask; uniform vec2 uCover;
+    float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+    // le joueur détouré, avec la lumière de ses pouvoirs
+    vec4 body(vec2 q){
+      if(q.x<0.||q.x>1.||q.y<0.||q.y>1.) return vec4(0.);
+      vec3 c=texture2D(tDiffuse,q).rgb; float a=smoothstep(.35,.7,texture2D(tMask,.5-(q-.5)*uCover).r)*uHasMask;
+      a=max(a,smoothstep(.55,1.3,dot(c,vec3(.3,.6,.1))));
+      return vec4(c,a*smoothstep(0.,.03,q.x)*smoothstep(1.,.97,q.x)*smoothstep(1.,.96,q.y)); }
+    // une rangée de clones : taille, écart, hauteur du sol, décalage, éclairage, numéro
+    vec3 row(vec3 k,vec2 uv,float s,float gap,float y0,float shift,float shade,float id){
+      float g=(uv.x-uClone.x-shift)/gap,first=floor(g)-1.;
+      for(int j=0;j<4;j++){ float n=first+float(j); if(id>3.5&&(n==0.||(uClone.z<.5&&abs(n)>1.))) continue;
+        float h=hash(vec2(n,id)),pop=smoothstep(0.,.16,uClone.w-h*(uClone.z>.5?1.3:.12)-(4.-id)*.22); if(pop<=0.) continue;
+        float flip=uClone.z>.5&&h>.5?-1.:1.,z=s*(.75+.25*pop)*(.95+.1*h);
+        vec2 q=vec2(uClone.x+(uv.x-uClone.x-shift-n*gap)/z*flip,(uv.y-y0-(id>3.5?0.:.03*(h-.5)))/z);
+        vec4 b=body(q); float foot=id>3.5?1.:smoothstep(0.,.22,q.y);
+        k=mix(k,b.rgb*shade+vec3(.012,.018,.028)*(4.-id),b.a*pop*foot*uClone.y); }
+      return k; }
     // dimension miroir : le monde se replie en kaléidoscope de verre autour du centre
     vec2 fold(vec2 uv,out float seam){
       vec2 p=(uv-.5)*vec2(uAspect,1.); float r=length(p),k=uMirror*smoothstep(.10,.42,r+uMirror*.12);
@@ -246,9 +265,12 @@ export const FinalShader = {
       vec2 c=vUv-.5,uv=.5+(w-.5)*(1.-length(uShake)*1.5)+uShake,d=c*dot(c,c)*(.010+uAb+uMirror*.05);
       vec3 k=vec3(texture2D(tDiffuse,uv+d).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-d).b);
       k/=1.+uMirror*.65*max(0.,dot(k,vec3(.3,.6,.1))-.45); // les reflets se cumulent : on retient les hautes lumières
-      // clones d'ombre : l'image du joueur ET ses pouvoirs, de part et d'autre
-      if(uClone.y>.01) for(int i=0;i<2;i++){ float s=i==0?-1.:1.,cx=uClone.x+s*.32,m=smoothstep(.175,.105,abs(uv.x-cx))*uClone.y;
-        if(m>.001) k=mix(k,texture2D(tDiffuse,uv-vec2(s*.32,0.)).rgb*.88,m); }
+      // clones d'ombre : du plus lointain au plus proche, puis le joueur par-dessus
+      if(uClone.y>.01){
+        if(uClone.z>.5){ k*=1.-.45*uClone.y;
+          k=row(k,uv,.22,.105,.70,.05,.50,1.); k=row(k,uv,.31,.150,.53,.0,.62,2.); k=row(k,uv,.43,.205,.31,.10,.76,3.); }
+        k=row(k,uv,uClone.z>.5?.60:.94,uClone.z>.5?.29:.33,0.,0.,.92,4.);
+        vec4 me=body(uv); k=mix(k,me.rgb,me.a*uClone.y); }
       k+=vec3(.30,.42,.55)*seam*(.3+dot(k,vec3(.5)));
       k=mix(k,dot(k,vec3(.3,.6,.1))*vec3(.45,1.12,.68),uChrono*.62*smoothstep(.12,.6,length(c)));
       k*=1.-.75*smoothstep(.25,.95,length(c)*1.25);

@@ -131,6 +131,8 @@ export class Hands {
         this.worker.onmessage = ({ data }) => {
           if (data.type === 'ready') { this.delegate = data.delegate; resolve(); }
           else if (data.type === 'fatal') reject(new Error(data.message));
+          else if (data.type === 'mask') this.onMask?.(data);
+          else if (data.type === 'maskError') { console.warn(data.message); this.noMask = true; } // les clones se limitent alors aux effets
           else {
             this.busy = false;
             if (data.type === 'hands') this.receive(data); else console.warn(data.message);
@@ -159,10 +161,10 @@ export class Hands {
     // la détection est ce qui coûte le plus au processeur : lente sans main ou main immobile, rapide dès qu'elle bouge
     const on = this.list.filter(h => h.active);
     if (on.some(h => h.vel.length() > 0.2 || h.gestureTime < 0.5)) this.movedAt = nowMs;
-    const wait = !on.length ? 180 : nowMs - (this.movedAt ?? 0) < 700 ? this.interval : Math.max(this.interval, 125);
+    const wait = this.segment ? this.interval : !on.length ? 180 : nowMs - (this.movedAt ?? 0) < 700 ? this.interval : Math.max(this.interval, 125);
     if (nowMs - this.lastSent < wait - 9) return;
     this.busy = true; this.lastSent = nowMs; this.lastVideoTime = v.currentTime;
-    createImageBitmap(v, { resizeWidth: this.inputWidth, resizeHeight: Math.round((this.inputWidth * v.videoHeight) / v.videoWidth) }).then(frame => { this.grabMs = performance.now() - nowMs; return frame; }).then(frame => this.worker ? this.worker.postMessage({ frame, time: nowMs }, [frame]) : frame.close())
+    createImageBitmap(v, { resizeWidth: this.inputWidth, resizeHeight: Math.round((this.inputWidth * v.videoHeight) / v.videoWidth) }).then(frame => { this.grabMs = performance.now() - nowMs; return frame; }).then(frame => this.worker ? this.worker.postMessage({ frame, time: nowMs, segment: this.segment && !this.noMask }, [frame]) : frame.close())
       .catch(() => { this.busy = false; });
   }
 

@@ -124,13 +124,13 @@ function setElement(i, e) {
 
 const spells = new Spells({
   scene, hands: hands.list, powers, wave, blast, ribbons, aspect: () => aspect,
-  onCast(id) { if (mode !== 'demo') { toast(SPELLS.find(s => s.id === id).name); sound.boom(0.55); sound.chime(4); } coach(id); },
+  onCast(id) { castAt = time; if (mode !== 'demo') { toast(SPELLS.find(s => s.id === id).name); sound.boom(0.55); sound.chime(4); } coach(id); },
 });
 
 const jutsu = new Jutsu({
   scene, hands: hands.list, powers, spells, ribbons, blast, wave, setElement: (i, e) => setElement(i, e),
   chirp: () => { if (mode !== 'demo') sound.chirp(); },
-  onCast(shown, id) { if (mode !== 'demo') { toast(shown === 'rasenshuriken' ? 'Rasenshuriken' : JUTSU.find(j => j.id === id).name); sound.boom(0.6); } coach(id); },
+  onCast(shown, id) { castAt = time; if (mode !== 'demo') { toast(shown === 'rasenshuriken' ? 'Rasenshuriken' : JUTSU.find(j => j.id === id).name); sound.boom(0.6); } coach(id); },
 });
 spells.onCircle = (h, o, c) => jutsu.circle(h, o, c);
 
@@ -225,6 +225,16 @@ const fusionName = () => {
   return names[[powers[0].elem, powers[1].elem].sort().join('')];
 };
 
+// ---------------------------------------------------------------- Sobriété visuelle
+// « sorts » : au repos, seuls les sceaux sont visibles ; la matière n'apparaît que lorsqu'un pouvoir est lancé.
+let always = false, castAt = -9, activeAt = 0;
+try { always = localStorage.getItem('particules') === 'toujours'; } catch { /* stockage bloqué */ }
+const showsMatter = i => always || mode === 'demo' || powers[i].mode !== MODE.OPEN || time - castAt < 1.4 || (jutsu.chi.left > 0 && jutsu.chi.hand === i);
+function setAlways(v) {
+  always = v; $('#matter').textContent = v ? 'toujours' : 'sorts seulement';
+  try { localStorage.setItem('particules', v ? 'toujours' : 'sorts'); } catch { /* stockage bloqué */ }
+}
+
 // ---------------------------------------------------------------- Pouvoirs -> fluide
 const ink = (e, k) => ELEMENTS[e].dye.map(v => v * k);
 function buildSplats(dt) {
@@ -234,6 +244,7 @@ function buildSplats(dt) {
     const p = powers[i], e = p.elem, sp = h.vel.length(), s = h.size;
     const vx = h.vel.x, vy = h.vel.y, P = h.palm, Q = h.prevPalm;
     if (p.mode === MODE.OPEN) {
+      if (!showsMatter(i)) return;
       const lift = e === FIRE ? 0.7 : e === WATER ? 0.1 : 0.25, k = (e === WATER ? 2.0 : e === FIRE ? 5.2 : 2.6) * (0.6 + Math.min(1, sp * 0.5));
       out.push({ x: P.x, y: P.y, px: Q.x, py: Q.y, vx: vx * 0.9, vy: vy * 0.9 + lift, radius: s * 0.62, ink: ink(e, k * 0.75), swirl: e === AIR ? 26 * (i ? -1 : 1) : e === 4 ? 10 : 0 });
       h.tips.forEach((t, j) => {
@@ -272,7 +283,7 @@ function buildSplats(dt) {
 // ---------------------------------------------------------------- Pouvoirs -> scène 3D
 function randomBolts(dt) {
   hands.list.forEach((h, i) => {
-    const p = powers[i]; if (!h.active || p.elem !== BOLT) return;
+    const p = powers[i]; if (!h.active || p.elem !== BOLT || !showsMatter(i)) return;
     p.spark -= dt; if (p.spark > 0) return;
     p.spark = 0.045 + Math.random() * 0.05;
     const s = h.size, r = () => (Math.random() - 0.5) * s;
@@ -290,10 +301,23 @@ function randomBolts(dt) {
   });
   const [A, B] = hands.list;
   if (powers.some(p => p.elem === BOLT) && fusion.on && Math.random() < dt * 24) for (const h of [A, B]) ribbons.bolt(h.tips[Math.floor(Math.random() * 5)], fusion.pos, { width: 0.035, forks: 1 });
-  else if (powers.every(p => p.elem === BOLT && p.mode === MODE.OPEN) && Math.random() < dt * 14) ribbons.bolt(A.tips[1 + Math.floor(Math.random() * 4)], B.tips[1 + Math.floor(Math.random() * 4)], { width: 0.05, jag: 0.1 });
+  else if (powers.every((p, i) => p.elem === BOLT && p.mode === MODE.OPEN && showsMatter(i)) && Math.random() < dt * 14) ribbons.bolt(A.tips[1 + Math.floor(Math.random() * 4)], B.tips[1 + Math.floor(Math.random() * 4)], { width: 0.05, jag: 0.1 });
   for (const t of tornados) if (t.elem === BOLT && t.strength > 0.3 && Math.random() < dt * 12)
     ribbons.bolt({ x: t.x + (Math.random() - 0.5) * 0.8, y: 1, z: 0 }, { x: t.x, y: -1, z: 0 }, { width: 0.05, jag: 0.12 });
 }
+
+// Silhouette détourée envoyée par le worker pendant le multiclonage.
+const silhouette = { x: null, fresh: false };
+final.uniforms.tMask.value = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat); final.uniforms.tMask.value.needsUpdate = true;
+hands.onMask = ({ mask, w, h, cx }) => {
+  let t = final.uniforms.tMask.value;
+  if (t.image.width !== w || t.image.height !== h) {
+    t.dispose(); t = final.uniforms.tMask.value = new THREE.DataTexture(mask, w, h, THREE.RedFormat);
+    t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1;
+  } else t.image.data = mask;
+  t.needsUpdate = true; silhouette.fresh = true;
+  if (cx !== null) silhouette.x = clamp(0.5 + (0.5 - cx) / hands.cover.x, 0.2, 0.8);
+};
 
 const looks = [{ color: [1, 1, 1], gain: 0 }, { color: [1, 1, 1], gain: 0 }];
 function updateScene(dt) {
@@ -326,7 +350,7 @@ function updateScene(dt) {
     u.uHand.value[i].set(center.x, center.y, center.z + (W.mode === MODE.FORM ? 0.1 : 0), H.size);
     const rate = [2.2, 1.7, 1.5, 3.2, 1.4][W.elem] * (0.6 + Math.min(1.6, H.vel.length()));
     u.uHandV.value[i].set(H.vel.x, H.vel.y, H.vel.z, rate);
-    u.uState.value[i].set(H.active ? W.mode : 0, W.elem, jutsu.holds(j) ? 0.7 : W.charge, duo ? Math.atan2(B.palm.y - A.palm.y, B.palm.x - A.palm.x) % Math.PI : H.roll);
+    u.uState.value[i].set(H.active && showsMatter(j) ? W.mode : 0, W.elem, jutsu.holds(j) ? 0.7 : W.charge, duo ? Math.atan2(B.palm.y - A.palm.y, B.palm.x - A.palm.x) % Math.PI : H.roll);
     u.uForm.value[i].set(duo ? powers[0].form : Math.max(0, W.form), W.mode === MODE.FUSION ? fusion.radius * 1.12 : W.formScale, Math.sin(time * 0.5) * 0.5, 0);
     for (let k = 0; k < 6; k++) u.uTips.value[i * 6 + k].copy(k < 5 ? H.tips[k] : H.palm);
     for (let k = 0; k < ROPE; k++) u.uRope.value[i * ROPE + k].copy(W.rope[k]);
@@ -342,7 +366,10 @@ function updateScene(dt) {
   U.uLight.value[2].set(fusion.pos.x, fusion.pos.y, fusion.vis * (0.6 + fusion.charge * 1.2), 0);
   U.uLightCol.value[2].set((la[0] + lb[0]) / 2 + 0.1, (la[1] + lb[1]) / 2 + 0.1, (la[2] + lb[2]) / 2 + 0.1);
   const glow = jutsu.light(); if (glow) { U.uLight.value[2].set(glow[0].x, glow[0].y, glow[1], 0); U.uLightCol.value[2].fromArray(glow[2]); }
-  final.uniforms.uClone.value.set(0.5 + jutsu.clone.x / aspect / 2, jutsu.clone.k);
+  const cl = jutsu.clone, FU = final.uniforms; hands.segment = mode === 'camera' && (cl.left > 0 || cl.k > 0.05);
+  if (!hands.segment) { FU.uHasMask.value = 0; silhouette.x = null; }
+  const cx = silhouette.x ?? 0.5 + cl.x / aspect / 2; FU.uClone.value.set(cl.age < 0.1 ? cx : FU.uClone.value.x + (cx - FU.uClone.value.x) * ease(4, dt), cl.k, cl.army ? 1 : 0, cl.age);
+  FU.uCover.value.copy(hands.cover); if (silhouette.fresh) FU.uHasMask.value += (1 - FU.uHasMask.value) * ease(8, dt); if (!hands.segment) silhouette.fresh = false;
   U.uLens.value[2].set(fusion.pos.x, fusion.pos.y, f.mesh.visible ? fusion.radius : 0, fusion.vis * 0.7);
   waves.forEach((w, i) => { const c = ELEMENTS[w.elem].light; U.uWave.value[i].set(w.x, w.y, w.age, w.age < 2.2 ? w.power : 0); U.uWaveCol.value[i].fromArray(c); });
   tornados.forEach((t, i) => u.uTor.value[i].set(t.x, t.y, t.strength, t.elem));
@@ -353,7 +380,7 @@ function updateScene(dt) {
 
   if (mode !== 'demo') {
     const lv = [0, 0, 0, 0, 0];
-    hands.list.forEach((h, i) => { lv[powers[i].elem] += h.presence * (0.45 + powers[i].charge * 0.6); });
+    hands.list.forEach((h, i) => { lv[powers[i].elem] += h.presence * (showsMatter(i) ? 1 : 0.12) * (0.45 + powers[i].charge * 0.6); });
     tornados.forEach(t => { lv[t.elem] += t.strength * 0.4; lv[AIR] += t.strength * 0.7; });
     sound.levels(lv, Math.max(A.vel.length(), B.vel.length()));
   }
@@ -480,6 +507,7 @@ $('#help-close').onclick = () => $('#help').close();
 $('#coach button').onclick = () => { lesson = LESSONS.length; $('#coach').classList.remove('show'); };
 const cycleQuality = () => setQuality((level + 1) % 3, true);
 $('#quality-btn').onclick = cycleQuality;
+$('#matter-btn').onclick = () => setAlways(!always); setAlways(always);
 const toggleSound = () => { if (sound.ctx) $('#sound').textContent = sound.toggle() ? 'activé' : 'coupé'; };
 $('#sound-btn').onclick = toggleSound;
 
@@ -512,6 +540,7 @@ addEventListener('keydown', e => {
   else if (JUTSU.some(j => j.key === e.key)) jutsu.cast(JUTSU.find(j => j.key === e.key).id, { hand: (hands.list.find(x => x.active) ?? hands.list[1]).index });
   else if (e.key === 'h') document.body.classList.toggle('bare');
   else if (e.key === 'q') cycleQuality();
+  else if (e.key === 'p') setAlways(!always);
   else if (e.key === 'm') toggleSound();
   else if (e.key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });
@@ -532,10 +561,14 @@ function frame(dt) {
   updatePowers(dt); spells.update(dt, fx); jutsu.update(dt);
   const slow = dt * spells.timeScale; fx += slow;
   camFade += ((mode === 'camera' ? 1 : 0) - camFade) * ease(2, dt); backdrop.u.uCam.value = camFade;
-  fluid.step(slow, fx, buildSplats(dt));
+  const splats = buildSplats(dt);
+  if (splats.length || hands.list.some((h, i) => h.active && showsMatter(i)) || spells.portal.open > 0.01 || tornados.some(t => t.strength > 0.01) || spells.time.k > 0.01) activeAt = time;
+  const awake = time - activeAt < 6; // plus rien à l'écran : fluide et particules ne sont plus calculés
+  particles.points.visible = awake;
+  if (awake) fluid.step(slow, fx, splats);
   backdrop.u.tDye.value = fluid.dye[0].texture; backdrop.u.tVel.value = fluid.vel[0].texture;
   updateScene(dt);
-  particles.step(slow, fx, fluid.vel[0].texture);
+  if (awake) particles.step(slow, fx, fluid.vel[0].texture);
   composer.render(dt);
   updateTags(); tutorial.update(dt);
 }
@@ -574,5 +607,5 @@ function loop(now) {
 
 const stats = { ms: 0 };
 applyQuality(); updateDock();
-if (params.has('debug')) window.app = { THREE, spells, jutsu, tutorial, renderer, hands, powers, fusion, tornados, puppets, mouse, stats, frame, begin, blast, setElement, setQuality, sound, get mode() { return mode; }, get time() { return time; }, get scale() { return scale; }, get level() { return level; } };
+if (params.has('debug')) window.app = { THREE, get awake() { return time - activeAt < 6; }, setAlways, spells, jutsu, tutorial, renderer, hands, powers, fusion, tornados, puppets, mouse, stats, frame, begin, blast, setElement, setQuality, sound, get mode() { return mode; }, get time() { return time; }, get scale() { return scale; }, get level() { return level; } };
 if (params.get('debug') !== 'manual') requestAnimationFrame(loop);

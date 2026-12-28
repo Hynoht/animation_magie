@@ -9,6 +9,7 @@ export const JUTSU = [
   { id: 'rasengan', name: 'Rasengan', key: 'r' },
   { id: 'chidori',  name: 'Chidori', key: 'c' },
   { id: 'clones',   name: 'Kage Bunshin', key: 'b' },
+  { id: 'army',     name: 'Tajuu Kage Bunshin', key: 't' },
   { id: 'katon',    name: 'Katon, boule de feu', key: 'k' },
 ];
 const tmp = new THREE.Vector3();
@@ -50,16 +51,16 @@ export class Jutsu {
   }
 
   reset() {
-    this.now = 0; this.castAt = {}; this.hold = { chidori: [0, 0], clones: 0, katon: 0 };
+    this.now = 0; this.castAt = {}; this.hold = { chidori: [0, 0], clones: 0, katon: 0, army: 0, cross: 0 }; this.crossAt = -9;
     this.ras = { left: 0, hand: 0, k: 0, flying: false, wind: false, at: new THREE.Vector3(), vel: new THREE.Vector3(), r: 0.2 };
     this.chi = { left: 0, hand: 0, k: 0, next: 0, note: 0 };
-    this.clone = { left: 0, k: 0, x: 0, smoke: 0 };
+    this.clone = { left: 0, k: 0, x: 0, smoke: 0, army: false, age: 0 };
     this.kat = { left: 0, k: 0, at: new THREE.Vector3(), r: 0.1 };
   }
 
   ready(id, wait) { return this.now - (this.castAt[id] ?? -99) > wait; }
   holds(i) { return this.ras.left > 0 && !this.ras.flying && this.ras.hand === i; } // cette main porte le Rasengan
-  get busy() { return this.ras.left > 0 || this.kat.left > 0 || this.hold.katon > 0.1 || this.hold.clones > 0.1; }
+  get busy() { return this.ras.left > 0 || this.kat.left > 0 || this.hold.katon > 0.1 || this.hold.clones > 0.1 || this.hold.army > 0.03; }
 
   cast(id, o = {}) {
     this.castAt[id] = this.now; const i = o.hand ?? 0, h = this.hands[i];
@@ -68,7 +69,7 @@ export class Jutsu {
       Object.assign(this.ras, { left: 12, hand: i, flying: false, wind }); this.ras.at.copy(h.palm);
     }
     if (id === 'chidori') { this.setElement(i, BOLT); Object.assign(this.chi, { left: 8, hand: i, next: 0 }); this.wave(h.palm, 0.5, BOLT); }
-    if (id === 'clones') { const on = this.hands.filter(x => x.active); this.clone.x = on.length ? clamp(on.reduce((s, x) => s + x.palm.x, 0) / on.length, -0.45, 0.45) : 0; this.clone.left = 11; this.clone.smoke = 0.4; }
+    if (id === 'clones' || id === 'army') { const on = this.hands.filter(x => x.active); this.clone.x = on.length ? clamp(on.reduce((s, x) => s + x.palm.x, 0) / on.length, -0.45, 0.45) : 0; Object.assign(this.clone, { army: id === 'army', left: id === 'army' ? 15 : 11, smoke: id === 'army' ? 1.3 : 0.4, age: 0 }); }
     if (id === 'katon') { this.setElement(0, FIRE); this.setElement(1, FIRE); this.kat.left = 3.4; this.kat.r = 0.05; this.kat.at.set(...(o.at ?? [0, 0, 0])); }
     this.onCast(id === 'rasengan' && this.ras.wind ? 'rasenshuriken' : id, id);
   }
@@ -80,11 +81,25 @@ export class Jutsu {
     return true;
   }
 
+  // Signe en T (ou en croix) : même pose des deux mains, l'une verticale, l'autre à l'horizontale.
+  crossed(A, B) {
+    if (!A.active || !B.active || A.palm.distanceTo(B.palm) > (A.size + B.size) * 1.65) return false;
+    const pointing = h => h.gesture === G.VICTORY || h.gesture === G.POINT || (h.leading && h.gesture !== G.OPEN);
+    if (!(pointing(A) && pointing(B)) && !(A.gesture === G.OPEN && B.gesture === G.OPEN)) return false;
+    const dir = h => { const [p, q] = h.gesture === G.OPEN ? [0, 12] : [5, 8]; return [Math.abs(h.lm[q].x - h.lm[p].x), h.lm[q].y - h.lm[p].y]; };
+    const up = ([x, y]) => y > 1.3 * x, flat = ([x, y]) => x > 1.3 * Math.abs(y), a = dir(A), b = dir(B);
+    return (up(a) && flat(b)) || (flat(a) && up(b));
+  }
+
   detect(dt) {
     const [A, B] = this.hands, both = A.active && B.active, near = both && A.palm.distanceTo(B.palm) < (A.size + B.size) / 2 * 2.7;
     const keep = (v, on) => clamp(v + (on ? dt : -2 * dt), 0, 1), H = this.hold; // une image mal lue ne remet pas à zéro
-    H.clones = keep(H.clones, near && A.gesture === G.VICTORY && B.gesture === G.VICTORY);
-    H.katon = keep(H.katon, near && A.gesture === G.POINT && B.gesture === G.POINT);
+    // une main cache souvent l'autre au moment du croisement : on garde le signe en mémoire un court instant
+    const cross = this.crossed(A, B); H.cross = keep(H.cross, cross); if (cross && H.cross > 0.1) this.crossAt = this.now;
+    H.army = keep(H.army, cross || (this.now - this.crossAt < 0.5 && (A.active || B.active)));
+    if (H.army > 0.35 && this.ready('army', 4)) { H.army = H.clones = 0; this.crossAt = -9; this.cast('army'); }
+    H.clones = keep(H.clones, near && !cross && A.gesture === G.VICTORY && B.gesture === G.VICTORY);
+    H.katon = keep(H.katon, near && !cross && A.gesture === G.POINT && B.gesture === G.POINT);
     if (H.clones > 0.35 && this.ready('clones', 3)) this.cast('clones');
     if (H.katon > 0.4 && this.ready('katon', 5)) this.cast('katon', { at: [(A.palm.x + B.palm.x) / 2, (A.palm.y + B.palm.y) / 2 + A.size * 0.8, 0.1] });
     this.hands.forEach((h, i) => { // doigts vers le bas
@@ -139,7 +154,7 @@ export class Jutsu {
     }
 
     // --- Clones et fumée
-    D.left = Math.max(0, D.left - dt); if (D.left > 0 && D.left < 0.25 && D.smoke <= 0) D.smoke = 0.35;
+    D.age += dt; D.left = Math.max(0, D.left - dt); if (D.left > 0 && D.left < 0.25 && D.smoke <= 0) D.smoke = 0.35;
     D.smoke -= dt; D.k += ((D.left > 0.15 ? 1 : 0) - D.k) * ease(D.left > 0.15 ? 5 : 14, dt);
 
     // --- Katon : la boule enfle puis explose
@@ -159,7 +174,8 @@ export class Jutsu {
       out.push({ x: K.at.x, y: K.at.y, radius: K.r * 1.25, radial: 14, ink: [0.9, 0, 0, 0] });
       for (let i = 0; i < 3; i++) { const a = this.now * 5 + i * 2.1; out.push({ x: K.at.x + Math.cos(a) * K.r, y: K.at.y + Math.sin(a) * K.r, vx: -Math.sin(a) * 1.5, vy: Math.cos(a) * 1.5 + 0.8, radius: K.r * 0.38, ink: [2.3, 0, 0, 0] }); }
     }
-    if (D.smoke > 0) for (const s of [-1, 0, 1]) for (const y of [-0.6, 0.1]) out.push({ x: D.x + s * 0.64 * aspect * (s ? 1 : 0), y, radius: 0.34, radial: 16, ink: [0, 0, s ? 7 : 2, 0] });
+    if (D.smoke > 0 && D.army) for (let n = 0; n < 5; n++) out.push({ x: (Math.random() * 2 - 1) * aspect, y: -0.9 + Math.random() * 1.1, radius: 0.13 + Math.random() * 0.12, radial: 22, ink: [0, 0, 11, 0] });
+    else if (D.smoke > 0) for (const s of [-1, 0, 1]) for (const y of [-0.6, 0.1]) out.push({ x: D.x + s * 0.66 * aspect * (s ? 1 : 0), y, radius: 0.34, radial: 16, ink: [0, 0, s ? 7 : 2, 0] });
   }
 
   // Lumière portée sur la webcam par le jutsu le plus fort.
