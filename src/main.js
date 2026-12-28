@@ -13,6 +13,7 @@ import { Spells, SPELLS } from './spells.js';
 import { Sorcery, ARTS } from './sorcery.js';
 import { Tutorial, lessonIndex } from './tutorial.js';
 import { Sound } from './audio.js';
+import { countVisit } from './visit.js';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -500,7 +501,7 @@ function begin(next) {
 }
 
 $('#start').onclick = async () => {
-  sound.start(); const btn = $('#start'), status = $('#status'); btn.disabled = true; $('#intro').classList.add('busy');
+  countVisit(); sound.start(); const btn = $('#start'), status = $('#status'); btn.disabled = true; $('#intro').classList.add('busy');
   try {
     await hands.start(t => { status.textContent = t; });
     const tex = new THREE.VideoTexture(hands.video); tex.colorSpace = THREE.NoColorSpace; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
@@ -514,7 +515,7 @@ $('#start').onclick = async () => {
     }[e.name] ?? (e.message === 'insecure' ? 'La caméra exige l’adresse http://localhost:8000. Lance start.sh.' : `La détection des mains n’a pas pu démarrer (${e.message}).`);
   } finally { btn.disabled = false; $('#intro').classList.remove('busy'); }
 };
-$('#mouse').onclick = () => { sound.start(); warmUp(); begin('mouse'); };
+$('#mouse').onclick = () => { countVisit(); sound.start(); warmUp(); begin('mouse'); };
 $('#help-btn').onclick = () => { $('#help').showModal(); sound.pause(true); };
 $('#help').addEventListener('close', () => sound.pause(false));
 $('#spells-btn').onclick = () => { $('#spells').showModal(); sound.pause(true); };
