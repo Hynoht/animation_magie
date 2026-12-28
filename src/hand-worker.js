@@ -1,7 +1,7 @@
 // La détection tourne hors du thread de rendu : l'image reste fluide même si le modèle est lent.
 import { FilesetResolver, HandLandmarker, ImageSegmenter } from '../vendor/mediapipe/vision_bundle.mjs';
 
-const preferred = new URL(self.location.href).searchParams.get('delegate') === 'GPU' ? 'GPU' : 'CPU';
+const preferred = new URL(self.location.href).searchParams.get('delegate') === 'CPU' ? 'CPU' : 'GPU';
 let landmarker, segmenter, files;
 
 async function init() {
@@ -23,6 +23,9 @@ async function init() {
     delegate = other;
     landmarker = await HandLandmarker.createFromOptions(files, options(other));
   }
+  // premier passage à vide : la compilation des programmes du GPU, longue de quelques secondes, se fait pendant le chargement
+  const blank = new OffscreenCanvas(512, 384); blank.getContext('2d').fillRect(0, 0, 512, 384);
+  landmarker.detectForVideo(blank, 0);
   postMessage({ type: 'ready', delegate });
 }
 
@@ -46,11 +49,11 @@ async function segment(frame, time) {
 }
 
 onmessage = async ({ data }) => {
-  const { frame, time } = data;
+  const { frame, time, at } = data;
   try {
     if (data.segment) await segment(frame, time).catch(e => postMessage({ type: 'maskError', message: String(e) }));
     const t0 = performance.now(), r = landmarker.detectForVideo(frame, time);
-    postMessage({ type: 'hands', landmarks: r.landmarks, world: r.worldLandmarks, ms: performance.now() - t0 });
+    postMessage({ type: 'hands', landmarks: r.landmarks, world: r.worldLandmarks, sides: r.handedness.map(h => (h[0].categoryName === 'Left' ? -1 : 1) * h[0].score), at, ms: performance.now() - t0 });
   } catch (e) {
     postMessage({ type: 'error', message: String(e) });
   } finally {

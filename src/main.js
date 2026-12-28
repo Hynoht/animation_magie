@@ -10,7 +10,7 @@ import { Fluid } from './fluid.js';
 import { Particles, MODE, ROPE } from './particles.js';
 import { createBackdrop, createOrb, createSigil, Ribbons, FinalShader } from './visuals.js';
 import { Spells, SPELLS } from './spells.js';
-import { Jutsu, JUTSU } from './jutsu.js';
+import { Sorcery, ARTS } from './sorcery.js';
 import { Tutorial, lessonIndex } from './tutorial.js';
 import { Sound } from './audio.js';
 
@@ -21,8 +21,8 @@ const clamp = THREE.MathUtils.clamp, ease = (k, dt) => 1 - Math.exp(-k * dt);
 
 // ---------------------------------------------------------------- Qualité
 const QUALITY = [
-  { name: 'Éco',       particles: 112, simH: 80,  dyeH: 200, pressure: 8,  maxH: 480,  fps: 30, detect: 12 },
-  { name: 'Équilibré', particles: 160, simH: 112, dyeH: 288, pressure: 10, maxH: 648,  fps: 60, detect: 15 },
+  { name: 'Éco',       particles: 112, simH: 80,  dyeH: 200, pressure: 8,  maxH: 480,  fps: 30, detect: 15 },
+  { name: 'Équilibré', particles: 160, simH: 112, dyeH: 288, pressure: 10, maxH: 648,  fps: 60, detect: 30 },
   { name: 'Maximum',   particles: 256, simH: 160, dyeH: 432, pressure: 16, maxH: 1080, fps: 60, detect: 30 },
 ];
 let level = 1;
@@ -127,12 +127,15 @@ const spells = new Spells({
   onCast(id) { castAt = time; if (mode !== 'demo') { toast(SPELLS.find(s => s.id === id).name); sound.boom(0.55); sound.chime(4); } coach(id); },
 });
 
-const jutsu = new Jutsu({
-  scene, hands: hands.list, powers, spells, ribbons, blast, wave, setElement: (i, e) => setElement(i, e),
-  chirp: () => { if (mode !== 'demo') sound.chirp(); },
-  onCast(shown, id) { castAt = time; if (mode !== 'demo') { toast(shown === 'rasenshuriken' ? 'Rasenshuriken' : JUTSU.find(j => j.id === id).name); sound.boom(0.6); } coach(id); },
+const sorcery = new Sorcery({
+  scene, hands: hands.list, powers, spells, ribbons, blast, wave,
+  crack: () => { if (mode !== 'demo') sound.crack(); },
+  onCast(id) { castAt = time; if (id === 'images') fusion.on = false; if (mode !== 'demo') { toast(ARTS.find(a => a.id === id).name); sound.boom(0.5); sound.chime(0); } coach(id); },
 });
-spells.onCircle = (h, o, c) => jutsu.circle(h, o, c);
+spells.onDial = (i, rate) => label(i, `Temps ×${rate.toFixed(1).replace('.', ',')}`);
+spells.busy = () => sorcery.lasso.on || sorcery.whip.on;
+spells.onPull = () => sorcery.cast('lasso');
+spells.onCircle = h => sorcery.holds(h.index); // une main occupée ne trace pas de portail
 
 // Un cercle complet tracé main ouverte invoque une tornade à son centre.
 function trackCircle(i, p) {
@@ -150,7 +153,7 @@ function updatePowers(dt) {
   mid.addVectors(A.palm, B.palm).multiplyScalar(0.5);
   const openish = h => h.gesture === G.OPEN || h.gesture === G.NONE;
   if (!fusion.on) {
-    fusion.near = both && A.gesture === G.OPEN && B.gesture === G.OPEN && dist < size * 3.1 && spells.shield.left <= 0 && !jutsu.busy ? fusion.near + dt : 0;
+    fusion.near = both && A.gesture === G.OPEN && B.gesture === G.OPEN && dist < size * 3.1 && spells.shield.left <= 0 && !sorcery.busy && !sorcery.crossed && !spells.armed ? fusion.near + dt : 0;
     if (fusion.near > 0.25) { fusion.on = true; fusion.charge = 0.15; coach('fusion'); if (mode !== 'demo') { sound.chime(4); toast(fusionName()); } }
   } else {
     fusion.charge = Math.min(1, fusion.charge + dt * 0.38);
@@ -169,8 +172,9 @@ function updatePowers(dt) {
     if (h.active) lastHandAt = time;
 
     // --- poing : charge ; réouverture : explosion
-    if (g === G.FIST) { p.charge = Math.min(1, p.charge + dt * 0.55); p.fistAt = time; p.fistPos.copy(h.palm); if (p.charge > 0.5) coach('charge'); }
-    else if (g === G.OPEN && p.charge > 0.12 && time - p.fistAt < 0.6) { blast(h.palm, 0.25 + p.charge, p.elem); p.charge = 0; coach('blast'); }
+    if (sorcery.holds(i)) p.charge = 0;
+    else if (g === G.FIST) { p.charge = Math.min(1, p.charge + dt * 0.55); p.fistAt = time; p.fistPos.copy(h.palm); if (p.charge > 0.5) coach('charge'); }
+    else if (g === G.OPEN && p.charge > 0.12 && !spells.armed && time - p.fistAt < 0.6) { blast(h.palm, 0.25 + p.charge, p.elem); p.charge = 0; coach('blast'); }
     else if (time - p.fistAt > 0.3) p.charge *= Math.exp(-dt * 4);
 
     // --- pincement : nouvelle forme
@@ -182,7 +186,9 @@ function updatePowers(dt) {
     p.formScale += ((duo ? clamp(dist * 0.36, 0.2, 0.62) : h.size * 1.75) - p.formScale) * ease(6, dt);
 
     // --- index : serpent
-    if (g === G.POINT) {
+    // il faut pointer un moment, sans tracer de cercle : un doigt aperçu ne suffit pas
+    const guiding = g === G.POINT && !(both && A.ell && B.ell) && h.gestureTime > 0.7 && !spells.circling(i);
+    if (guiding) {
       const head = h.tips[1];
       if (!p.roped) p.rope.forEach((r, k) => r.copy(head).add(tmp.set(Math.sin(k * 0.5) * 0.05, -k * 0.03, 0)));
       p.roped = true; p.rope[0].copy(head);
@@ -198,13 +204,13 @@ function updatePowers(dt) {
     if (g !== G.VICTORY) p.switched = false;
 
     // --- cercle et poussée
-    if (g === G.OPEN && !fusion.on && !jutsu.holds(i)) {
+    if (g === G.OPEN && !fusion.on && !sorcery.holds(i)) {
       trackCircle(i, p);
       if (h.growth > 2.1 && h.gestureTime > 0.4 && time - p.pushAt > 1.3) { p.pushAt = time; blast(h.palm, spells.shield.left > 0 ? 0.95 : 0.35, p.elem); }
       if (h.gestureTime > 0.8) coach('open');
     }
 
-    p.mode = !h.active ? MODE.NONE : fusion.on ? MODE.FUSION : jutsu.holds(i) ? MODE.CHARGE
+    p.mode = !h.active ? MODE.NONE : fusion.on ? MODE.FUSION : sorcery.holds(i) || (g === G.POINT && !guiding) ? MODE.NONE
       : g === G.FIST ? MODE.CHARGE : g === G.PINCH ? MODE.FORM : g === G.POINT ? MODE.SERPENT : MODE.OPEN;
     p.last = g;
   });
@@ -229,7 +235,7 @@ const fusionName = () => {
 // « sorts » : au repos, seuls les sceaux sont visibles ; la matière n'apparaît que lorsqu'un pouvoir est lancé.
 let always = false, castAt = -9, activeAt = 0;
 try { always = localStorage.getItem('particules') === 'toujours'; } catch { /* stockage bloqué */ }
-const showsMatter = i => always || mode === 'demo' || powers[i].mode !== MODE.OPEN || time - castAt < 1.4 || (jutsu.chi.left > 0 && jutsu.chi.hand === i);
+const showsMatter = i => always || mode === 'demo' || powers[i].mode !== MODE.OPEN || time - castAt < 1.4;
 function setAlways(v) {
   always = v; $('#matter').textContent = v ? 'toujours' : 'sorts seulement';
   try { localStorage.setItem('particules', v ? 'toujours' : 'sorts'); } catch { /* stockage bloqué */ }
@@ -270,7 +276,7 @@ function buildSplats(dt) {
     out.push({ x: t.x + Math.sin(time * 11) * w, y, vx: Math.cos(time * 11) * 2.2, vy: 1.7, radius: 0.13, ink: ink(t.elem, 3.4 * t.strength) });
     out.push({ x: t.x, y: -0.85, vx: 0, vy: 1.3, radius: 0.22, radial: -8, ink: ink(t.elem, 1.6 * t.strength) });
   }
-  spells.splats(out, ink); jutsu.splats(out, aspect);
+  spells.splats(out, ink); sorcery.splats(out, aspect);
   for (const b of bursts) {
     const k = 0.4 + b.power;
     out.push({ x: b.x, y: b.y, radius: 0.18 + 0.28 * b.power, radial: 60 * k, ink: ink(b.elem, 3.6 * k).map((v, c) => v + ELEMENTS[b.elemB].dye[c] * (b.elemB === b.elem ? 0 : 3.6 * k)) });
@@ -346,11 +352,12 @@ function updateScene(dt) {
     // Si une seule main est visible, elle commande toutes les particules.
     const j = h.active ? i : hands.list[1 - i].active ? 1 - i : i, H = hands.list[j], W = powers[j];
     const duo = A.active && B.active && powers.every(q => q.mode === MODE.FORM);
-    const center = W.mode === MODE.FUSION ? fusion.pos : duo ? mid : jutsu.holds(j) ? jutsu.ras.at : H.palm;
+    const center = W.mode === MODE.FUSION ? fusion.pos : duo ? mid : H.palm;
     u.uHand.value[i].set(center.x, center.y, center.z + (W.mode === MODE.FORM ? 0.1 : 0), H.size);
     const rate = [2.2, 1.7, 1.5, 3.2, 1.4][W.elem] * (0.6 + Math.min(1.6, H.vel.length()));
-    u.uHandV.value[i].set(H.vel.x, H.vel.y, H.vel.z, rate);
-    u.uState.value[i].set(H.active && showsMatter(j) ? W.mode : 0, W.elem, jutsu.holds(j) ? 0.7 : W.charge, duo ? Math.atan2(B.palm.y - A.palm.y, B.palm.x - A.palm.x) % Math.PI : H.roll);
+    tmp.copy(H.vel); if (center !== H.palm) tmp.addVectors(A.vel, B.vel).multiplyScalar(0.5); // vitesse de ce que suivent les particules
+    u.uHandV.value[i].set(tmp.x, tmp.y, tmp.z, rate);
+    u.uState.value[i].set(H.active && showsMatter(j) ? W.mode : 0, W.elem, W.charge, duo ? Math.atan2(B.palm.y - A.palm.y, B.palm.x - A.palm.x) % Math.PI : H.roll);
     u.uForm.value[i].set(duo ? powers[0].form : Math.max(0, W.form), W.mode === MODE.FUSION ? fusion.radius * 1.12 : W.formScale, Math.sin(time * 0.5) * 0.5, 0);
     for (let k = 0; k < 6; k++) u.uTips.value[i * 6 + k].copy(k < 5 ? H.tips[k] : H.palm);
     for (let k = 0; k < ROPE; k++) u.uRope.value[i * ROPE + k].copy(W.rope[k]);
@@ -365,8 +372,8 @@ function updateScene(dt) {
   const la = ELEMENTS[powers[0].elem].light, lb = ELEMENTS[powers[1].elem].light;
   U.uLight.value[2].set(fusion.pos.x, fusion.pos.y, fusion.vis * (0.6 + fusion.charge * 1.2), 0);
   U.uLightCol.value[2].set((la[0] + lb[0]) / 2 + 0.1, (la[1] + lb[1]) / 2 + 0.1, (la[2] + lb[2]) / 2 + 0.1);
-  const glow = jutsu.light(); if (glow) { U.uLight.value[2].set(glow[0].x, glow[0].y, glow[1], 0); U.uLightCol.value[2].fromArray(glow[2]); }
-  const cl = jutsu.clone, FU = final.uniforms; hands.segment = mode === 'camera' && (cl.left > 0 || cl.k > 0.05);
+  const glow = sorcery.light(); if (glow) { U.uLight.value[2].set(glow[0].x, glow[0].y, glow[1], 0); U.uLightCol.value[2].fromArray(glow[2]); }
+  const cl = sorcery.clone, FU = final.uniforms; hands.segment = mode === 'camera' && (cl.left > 0 || cl.k > 0.05);
   if (!hands.segment) { FU.uHasMask.value = 0; silhouette.x = null; }
   const cx = silhouette.x ?? 0.5 + cl.x / aspect / 2; FU.uClone.value.set(cl.age < 0.1 ? cx : FU.uClone.value.x + (cx - FU.uClone.value.x) * ease(4, dt), cl.k, cl.army ? 1 : 0, cl.age);
   FU.uCover.value.copy(hands.cover); if (silhouette.fresh) FU.uHasMask.value += (1 - FU.uHasMask.value) * ease(8, dt); if (!hands.segment) silhouette.fresh = false;
@@ -430,7 +437,7 @@ const tags = [0, 1].map(() => { const d = document.createElement('div'); d.class
 function label(i, text) { tags[i].d.textContent = text; tags[i].d.style.setProperty('--c', ELEMENTS[powers[i].elem].css); tags[i].until = time + 1.5; }
 function updateTags() {
   hands.list.forEach((h, i) => {
-    const { d, until } = tags[i], v = powers[i].victory, c = spells.drawing(i), circling = c > 0.3 && spells.ready('portal') && spells.ready('time'), show = h.active && (time < until || v > 0.05 || circling);
+    const { d, until } = tags[i], v = powers[i].victory, c = spells.drawing(i), circling = spells.circling(i) && spells.ready('portal') && spells.ready('time'), show = h.active && (time < until || v > 0.05 || circling);
     d.classList.toggle('show', show); if (!show) return;
     if (v > 0.05) { d.textContent = ELEMENTS[(powers[i].elem + 1) % 5].name; d.style.setProperty('--c', ELEMENTS[(powers[i].elem + 1) % 5].css); }
     if (circling && v <= 0.05) { // le trait se remplit pendant le tracé
@@ -454,6 +461,8 @@ const LESSONS = [
   ['tornado', 'Trace de grands cercles, main ouverte', 'Trace de grands cercles'],
   ['portal', 'Trace un grand cercle avec l’index pour ouvrir un portail', 'Maintiens Maj et trace un cercle'],
   ['shield', 'Joins tes deux poings, puis ouvre les mains', 'Touche 7 : boucliers'],
+  ['lasso', 'Joins tes deux poings, puis écarte-les sans les ouvrir', 'Touche L : fouet mystique'],
+  ['square', 'Pouce et index en équerre, cadre un carré avec tes deux mains', 'Touche C : sceau carré'],
   ['meteors', 'Lève les deux mains ouvertes, puis abats-les', 'Touche 0 : météores'],
   ['time', 'Ferme un poing et trace un cercle avec l’autre index', 'Touche 9 : maîtrise du temps'],
   ['mirror', 'Mains ouvertes écartées, tourne un grand volant', 'Touche 8 : dimension miroir'],
@@ -472,9 +481,17 @@ function coach(id) {
   $('#coach').classList.remove('show'); const at = lesson; setTimeout(() => { if (lesson === at) nextLesson(); }, 900);
 }
 
+// Dessine une fois tous les effets hors écran : leur compilation ne figera pas l'image au premier sort.
+function warmUp() {
+  const shown = new Map(); scene.traverse(o => { shown.set(o, o.visible); o.visible = true; });
+  renderer.setRenderTarget(composer.renderTarget1); renderer.render(scene, camera);
+  renderer.readRenderTargetPixels(composer.renderTarget1, 0, 0, 1, 1, new Uint16Array(4)); // attend la fin
+  renderer.setRenderTarget(null); shown.forEach((v, o) => { o.visible = v; });
+}
+
 function begin(next) {
   mode = next; document.body.dataset.mode = mode; hands.list.forEach(h => { h.active = false; });
-  powers.forEach((p, i) => { Object.assign(p, newPower(i ? WATER : FIRE)); }); fusion.on = false; tornados.forEach(t => { t.left = 0; }); spells.reset(); jutsu.reset();
+  powers.forEach((p, i) => { Object.assign(p, newPower(i ? WATER : FIRE)); }); fusion.on = false; tornados.forEach(t => { t.left = 0; }); spells.reset(); sorcery.reset();
   puppets.forEach(p => { p.x = p.y = undefined; }); lastHandAt = time; updateDock(); lesson = -1; learned.clear();
   if (mode === 'mouse') { nextLesson(); return; }
   lesson = LESSONS.length; $('#coach').classList.remove('show');
@@ -487,7 +504,7 @@ $('#start').onclick = async () => {
   try {
     await hands.start(t => { status.textContent = t; });
     const tex = new THREE.VideoTexture(hands.video); tex.colorSpace = THREE.NoColorSpace; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
-    backdrop.u.tCam.value = tex; begin('camera'); resize();
+    backdrop.u.tCam.value = tex; resize(); warmUp(); begin('camera');
   } catch (e) {
     console.error(e);
     status.textContent = {
@@ -497,7 +514,7 @@ $('#start').onclick = async () => {
     }[e.name] ?? (e.message === 'insecure' ? 'La caméra exige l’adresse http://localhost:8000. Lance start.sh.' : `La détection des mains n’a pas pu démarrer (${e.message}).`);
   } finally { btn.disabled = false; $('#intro').classList.remove('busy'); }
 };
-$('#mouse').onclick = () => { sound.start(); begin('mouse'); };
+$('#mouse').onclick = () => { sound.start(); warmUp(); begin('mouse'); };
 $('#help-btn').onclick = () => { $('#help').showModal(); sound.pause(true); };
 $('#help').addEventListener('close', () => sound.pause(false));
 $('#spells-btn').onclick = () => { $('#spells').showModal(); sound.pause(true); };
@@ -510,6 +527,13 @@ $('#quality-btn').onclick = cycleQuality;
 $('#matter-btn').onclick = () => setAlways(!always); setAlways(always);
 const toggleSound = () => { if (sound.ctx) $('#sound').textContent = sound.toggle() ? 'activé' : 'coupé'; };
 $('#sound-btn').onclick = toggleSound;
+function setMusic(on) {
+  sound.setMusic(on); $('#music').textContent = on ? 'activée' : 'coupée';
+  try { localStorage.setItem('musique', on ? 'oui' : 'non'); } catch { /* stockage bloqué */ }
+}
+let musicOn = true; try { musicOn = localStorage.getItem('musique') !== 'non'; } catch { /* stockage bloqué */ }
+setMusic(musicOn);
+$('#music-btn').onclick = () => setMusic(!sound.musicOn);
 
 const stage = $('#stage');
 addEventListener('pointermove', e => { mouse.inside = true; mouse.x = ((e.clientX / innerWidth) * 2 - 1) * aspect; mouse.y = 1 - (e.clientY / innerHeight) * 2; });
@@ -520,8 +544,8 @@ addEventListener('wheel', e => { if (mode !== 'mouse' || $('dialog[open]')) retu
 addEventListener('blur', () => { mouse.left = mouse.right = mouse.shift = mouse.space = false; });
 addEventListener('keyup', e => { if (e.key === 'Shift') mouse.shift = false; if (e.code === 'Space') mouse.space = false; });
 const tutorial = new Tutorial({
-  hands, powers, spells, jutsu,
-  showSpell(id) { (JUTSU.some(j => j.id === id) ? jutsu : spells).cast(id, { hand: (hands.list.find(x => x.active) ?? hands.list[1]).index, free: true }); },
+  hands, powers, spells, sorcery,
+  showSpell(id) { (ARTS.some(a => a.id === id) ? sorcery : spells).cast(id, { hand: (hands.list.find(x => x.active) ?? hands.list[1]).index, free: true }); },
   onClose() { try { localStorage.setItem('tutoriel', 'vu'); } catch { /* stockage bloqué */ } },
 });
 $('#tuto-btn').onclick = () => tutorial.toggle();
@@ -537,11 +561,12 @@ addEventListener('keydown', e => {
   else if (/^Digit[1-5]$/.test(e.code) || /^[1-5]$/.test(e.key)) { const n = +(e.code.match(/[1-5]$/)?.[0] ?? e.key) - 1; powers.forEach((_, i) => setElement(i, n)); }
   else if (e.repeat) return;
   else if (/^Digit[67890]$/.test(e.code)) castKey('67890'.indexOf(e.code[5]));
-  else if (JUTSU.some(j => j.key === e.key)) jutsu.cast(JUTSU.find(j => j.key === e.key).id, { hand: (hands.list.find(x => x.active) ?? hands.list[1]).index });
+  else if (ARTS.some(a => a.key === e.key)) sorcery.cast(ARTS.find(a => a.key === e.key).id, { hand: (hands.list.find(x => x.active) ?? hands.list[1]).index, free: true });
   else if (e.key === 'h') document.body.classList.toggle('bare');
   else if (e.key === 'q') cycleQuality();
   else if (e.key === 'p') setAlways(!always);
   else if (e.key === 'm') toggleSound();
+  else if (e.key === 'n') setMusic(!sound.musicOn);
   else if (e.key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });
 // un clic ne doit pas laisser le focus sur un bouton : Espace sert à la fusion
@@ -558,8 +583,8 @@ function frame(dt) {
   const now = performance.now();
   if (mode === 'demo') demo(dt); else if (mode === 'mouse') mouseHands(dt); else hands.poll(now);
   hands.update(dt, now / 1000);
-  updatePowers(dt); spells.update(dt, fx); jutsu.update(dt);
-  const slow = dt * spells.timeScale; fx += slow;
+  updatePowers(dt); spells.update(dt, fx); sorcery.update(dt);
+  const slow = Math.min(0.05, dt * spells.timeScale); fx += slow;
   camFade += ((mode === 'camera' ? 1 : 0) - camFade) * ease(2, dt); backdrop.u.uCam.value = camFade;
   const splats = buildSplats(dt);
   if (splats.length || hands.list.some((h, i) => h.active && showsMatter(i)) || spells.portal.open > 0.01 || tornados.some(t => t.strength > 0.01) || spells.time.k > 0.01) activeAt = time;
@@ -580,7 +605,7 @@ function targetFps(q) {
   const away = time - lastHandAt;
   if (away > 45) return 8;
   if (away > 4) return 20;
-  if (hands.list.some(h => h.active && (h.vel.length() > 0.35 || h.gestureTime < 0.4)) || shake > 0.05 || jutsu.ras.flying || spells.meteors.length) busyAt = time;
+  if (hands.list.some(h => h.active && (h.vel.length() > 0.35 || h.gestureTime < 0.4)) || shake > 0.05 || sorcery.lively || spells.meteors.length) busyAt = time;
   return time - busyAt < 0.8 ? q.fps : 30;
 }
 
@@ -607,5 +632,5 @@ function loop(now) {
 
 const stats = { ms: 0 };
 applyQuality(); updateDock();
-if (params.has('debug')) window.app = { THREE, get awake() { return time - activeAt < 6; }, setAlways, spells, jutsu, tutorial, renderer, hands, powers, fusion, tornados, puppets, mouse, stats, frame, begin, blast, setElement, setQuality, sound, get mode() { return mode; }, get time() { return time; }, get scale() { return scale; }, get level() { return level; } };
+if (params.has('debug')) window.app = { THREE, get awake() { return time - activeAt < 6; }, setAlways, spells, sorcery, tutorial, renderer, hands, powers, fusion, tornados, puppets, mouse, stats, frame, begin, blast, setElement, setQuality, sound, get mode() { return mode; }, get time() { return time; }, get scale() { return scale; }, get level() { return level; } };
 if (params.get('debug') !== 'manual') requestAnimationFrame(loop);

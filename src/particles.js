@@ -89,7 +89,7 @@ void main(){
   if(!gate&&(held||mode==1)){ float want=tor>=0?uTor[tor].w:S.y; if(abs(elem-want)>.5&&rnd.w<3.2*dt) elem=want; }
   int e=int(elem+.5);
 
-  bool spring=false; vec3 target=p; float K=70.,D=10.;
+  bool spring=false; vec3 target=p,ride=vec3(0.); float K=70.,D=10.; // ride : vitesse de la cible
   if(gate){ v.y-=1.6*dt; v*=exp(-1.3*dt); life-=dt*.35; }
   else if(tor>=0){
     float y=fract(h.y+uTime*(.16+.14*h.z)); float r=.05+.55*pow(y,1.6)*(.75+.5*h.z);
@@ -100,32 +100,33 @@ void main(){
   } else if(mode==2){
     float R=H.w*(.62+.55*S.z)*(.75+.5*h.z); vec3 n=onSphere(h.xy);
     float a=uTime*(2.5+5.*S.z)*(.6+h.w); n.xz=rot(a)*n.xz; n.xy=rot(h.w*TAU)*n.xy;
-    target=H.xyz+n*R; K=60.+90.*S.z; D=11.; spring=true;
+    target=H.xyz+n*R; ride=HV.xyz; K=60.+90.*S.z; D=11.; spring=true;
   } else if(mode==3){
     vec3 q=shape(int(uForm[o].x+.5),h); q.xz=rot(uForm[o].z)*q.xz; q.xy=rot(S.w)*q.xy;
-    target=H.xyz+q*uForm[o].y; K=38.+60.*h.w; D=10.5; spring=true;
+    target=H.xyz+q*uForm[o].y; ride=HV.xyz; K=38.+60.*h.w; D=10.5; spring=true;
   } else if(mode==4){ // serpent le long de la corde
     float s=pow(h.x,.85)*${(ROPE - 1).toFixed(1)}; int i=int(s); i=min(i,${ROPE - 2});
     vec3 a=uRope[o*${ROPE}+i],b=uRope[o*${ROPE}+i+1]; vec3 c=mix(a,b,s-float(i));
     vec3 t=normalize(a-b+vec3(1e-4)); vec3 n=normalize(cross(t,vec3(.1,.2,1.))),m=cross(t,n);
     float u=s/${(ROPE - 1).toFixed(1)}; float R=(.02+.085*sin(3.14159*pow(1.-u,.6)))*(h.y<.75?1.:1.7);
     float w=h.z*TAU+u*26.-uTime*6.; float wave=sin(u*13.-uTime*5.)*.07*u;
-    target=c+n*(cos(w)*R+wave)+m*sin(w)*R; K=170.; D=17.; spring=true;
+    target=c+n*(cos(w)*R+wave)+m*sin(w)*R; ride=HV.xyz*(1.-u)*(1.-u); K=170.; D=17.; spring=true;
   } else if(mode==5){
     float R=uForm[o].y*(1.+.25*h.z*h.z); vec3 n=onSphere(h.xy);
     float dir=o==0?1.:-1.; n.xz=rot(dir*uTime*(1.8+2.*h.w))*n.xz; n.xy=rot(dir*(.7+.5*sin(uTime*.6)))*n.xy;
     if(h.w>.8) { float a=h.y*TAU+uTime*3.; n=vec3(cos(a),.18*cos(a),sin(a))*(1.45+h.x*.5); }
-    target=H.xyz+n*R; K=75.; D=10.; spring=true;
+    target=H.xyz+n*R; ride=HV.xyz; K=75.; D=10.; spring=true;
   } else if(mode==1&&e!=0&&e!=3&&h.y<.6){ // main ouverte : l'élément orbite autour de la paume
     float a=h.x*TAU,R=H.w; vec3 q;
     if(e==1){ a+=uTime*2.6; q=vec3(cos(a),.32*sin(a*2.+uTime),sin(a))*R*(1.35+.25*h.z)+(h.zwx-.5)*R*.35; q.xy=rot(.5*sin(uTime*.7)+(o==0?.5:-.5))*q.xy; }
     else if(e==2){ float y=fract(h.z+uTime*.35); a+=uTime*7.; float r=R*(.35+1.7*y); q=vec3(cos(a)*r,(y*3.-.9)*R,sin(a)*r); if(abs(H.y+q.y-p.y)>R*2.) p=H.xyz+q; }
     else { float ring=floor(h.z*3.); a+=uTime*(2.4-ring*.6); q=vec3(cos(a),0.,sin(a))*R*(1.1+ring*.42+h.w*.1); q.yz=rot(.5+ring*.8)*q.yz; q.xy=rot(ring*1.1+uTime*.25)*q.xy; }
-    target=H.xyz+q; K=42.; D=8.; spring=true;
+    target=H.xyz+q; ride=HV.xyz; K=42.; D=8.; spring=true;
   }
 
   if(spring){
-    v+=((target-p)*K-v*D)*dt;
+    // ressort implicite : stable à toute cadence, et sans traîner derrière une main en mouvement
+    v=(v+((target-p)*K+ride*D*.85)*dt)/(1.+D*dt+K*dt*dt);
     life=min(1.,life+dt*2.5);
   } else {
     vec2 uv=p.xy/vec2(uAspect,1.)*.5+.5;

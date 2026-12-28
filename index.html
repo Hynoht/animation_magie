@@ -19,7 +19,7 @@
     <button id="mouse" type="button" class="quiet">Jouer à la souris</button>
   </div>
   <p id="status" role="status"></p>
-  <p class="note">L’image de ta caméra est analysée sur ton ordinateur et n’est jamais envoyée. L’expérience contient des éclairs et des flashs lumineux.</p>
+  <p class="note">L’image de ta caméra est analysée sur ton ordinateur et n’est jamais envoyée. Le site compte ses visites par pays, sans cookie, ni adresse IP enregistrée, ni identifiant. L’expérience contient des éclairs et des flashs lumineux.</p>
 </main>
 
 <div id="hud">
@@ -32,6 +32,7 @@
     <button id="matter-btn" type="button">Particules : <span id="matter"></span></button>
     <button id="quality-btn" type="button">Qualité : <span id="quality"></span></button>
     <button id="sound-btn" type="button">Son : <span id="sound">activé</span></button>
+    <button id="music-btn" type="button">Musique : <span id="music">activée</span></button>
   </div>
 </div>
 <aside id="tuto" aria-label="Tutoriel" hidden>
@@ -63,7 +64,7 @@
     </tbody>
   </table>
   <p>Feu dans une main, eau dans l’autre : fais-les se rencontrer pour créer de la vapeur.</p>
-  <p class="keys"><kbd>H</kbd> masquer l’interface <kbd>F</kbd> plein écran <kbd>M</kbd> son <kbd>Q</kbd> qualité <kbd>P</kbd> particules</p>
+  <p class="keys"><kbd>H</kbd> masquer l’interface <kbd>F</kbd> plein écran <kbd>M</kbd> son <kbd>N</kbd> musique <kbd>Q</kbd> qualité <kbd>P</kbd> particules</p>
   <button id="help-close" type="button">Reprendre</button>
 </dialog>
 <dialog id="spells" aria-labelledby="spells-title" tabindex="-1" autofocus>
@@ -74,19 +75,18 @@
       <tr><td>Portail<br><button type="button" class="learn" data-learn="portal">Apprendre</button></td><td>Trace un cercle avec l’index, ou index et majeur tendus</td><td>Un cercle d’étincelles s’ouvre sur le monde de ton élément</td><td>6</td></tr>
       <tr><td>Boucliers<br><button type="button" class="learn" data-learn="shield">Apprendre</button></td><td>Joins les deux poings, puis ouvre les mains</td><td>Un mandala protège chaque main et repousse le fluide</td><td>7</td></tr>
       <tr><td>Dimension miroir<br><button type="button" class="learn" data-learn="mirror">Apprendre</button></td><td>Mains ouvertes et écartées, tourne comme un grand volant</td><td>Le monde se replie en éclats de verre. Refais le geste pour en sortir</td><td>8</td></tr>
-      <tr><td>Maîtrise du temps<br><button type="button" class="learn" data-learn="time">Apprendre</button></td><td>Garde un poing fermé, trace un cercle avec l’autre index</td><td>Le temps se fige jusqu’à ce que tu ouvres le poing</td><td>9</td></tr>
+      <tr><td>Maîtrise du temps<br><button type="button" class="learn" data-learn="time">Apprendre</button></td><td>Garde un poing fermé, trace un cercle avec l’autre index</td><td>Le temps se fige jusqu’à ce que tu ouvres le poing. Tourne l’autre main ouverte comme un bouton : sens des aiguilles d’une montre pour ralentir, sens inverse pour accélérer</td><td>9</td></tr>
       <tr><td>Pluie de météores<br><button type="button" class="learn" data-learn="meteors">Apprendre</button></td><td>Lève les deux mains ouvertes, puis abats-les</td><td>Des météores de tes deux éléments s’écrasent au sol</td><td>0</td></tr>
-      <tr class="group"><th colspan="4" scope="rowgroup">Techniques de Naruto</th></tr>
-      <tr><td>Rasengan<br><button type="button" class="learn" data-learn="rasengan">Apprendre</button></td><td>Une main ouverte, tourne l’index de l’autre juste devant la paume</td><td>Une sphère de chakra que tu peux lancer. Avec l’Air, c’est le Rasenshuriken</td><td>R</td></tr>
-      <tr><td>Chidori<br><button type="button" class="learn" data-learn="chidori">Apprendre</button></td><td>Main ouverte, doigts vers le bas, une demi-seconde</td><td>Ta main se couvre d’éclairs</td><td>C</td></tr>
-      <tr><td>Kage Bunshin<br><button type="button" class="learn" data-learn="clones">Apprendre</button></td><td>Un V avec chaque main, puis rapproche-les</td><td>Deux clones apparaissent et imitent tes pouvoirs</td><td>B</td></tr>
-      <tr><td>Multiclonage<br><button type="button" class="learn" data-learn="army">Apprendre</button></td><td>Index et majeur tendus : une main debout, l’autre couchée devant, en T</td><td>Tajuu Kage Bunshin : une armée de clones surgit de la fumée</td><td>T</td></tr>
-      <tr><td>Katon<br><button type="button" class="learn" data-learn="katon">Apprendre</button></td><td>Les deux index pointés, mains rapprochées</td><td>Une boule de feu géante enfle puis explose</td><td>K</td></tr>
+      <tr><td>Lasso mystique<br><button type="button" class="learn" data-learn="lasso">Apprendre</button></td><td>Joins les deux poings, puis écarte-les sans les ouvrir</td><td>Des brins d’étincelles se tendent entre tes mains. Ouvre une seule main : l’autre tient un fouet, donne un coup sec pour le faire claquer</td><td>L</td></tr>
+      <tr><td>Sceau carré<br><button type="button" class="learn" data-learn="square">Apprendre</button></td><td>Pouce et index en équerre à chaque main, cadre un carré</td><td>Un sceau carré suit tes mains, puis reste en place. Traverse-le vivement paume ouverte pour le projeter</td><td>C</td></tr>
+      <tr><td>Bandes de Cyttorak<br><button type="button" class="learn" data-learn="bands">Apprendre</button></td><td>Un V avec chaque main, puis rapproche-les</td><td>Des cerceaux cramoisis se referment puis éclatent</td><td>B</td></tr>
+      <tr><td>Images d’Ikonn<br><button type="button" class="learn" data-learn="images">Apprendre</button></td><td>Mains ouvertes, croise les bras</td><td>Tes doubles t’entourent et imitent tes gestes</td><td>I</td></tr>
     </tbody>
   </table>
   <p>Enchaîne-les : ouvre un portail puis abats les mains, et les météores en jailliront. Sous boucliers, pousse la paume vers la caméra pour une onde de choc décuplée.</p>
   <button id="spells-close" type="button">Reprendre</button>
 </dialog>
 <script type="module" src="src/main.js"></script>
+<script type="module" src="src/visit.js"></script>
 </body>
 </html>

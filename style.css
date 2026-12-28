@@ -31,7 +31,7 @@ body[data-mode=demo] #hud, body.bare #hud, body.bare #tags { opacity: 0; visibil
 #dock [data-on="1"] i { transform: scale(1.5); opacity: 1; box-shadow: 0 0 14px var(--c); }
 #dock [data-on="2"] i { transform: scale(2); opacity: 1; box-shadow: 0 0 20px var(--c); }
 #dock [data-on="1"] span, #dock [data-on="2"] span { font-weight: 700; }
-#tools { position: fixed; right: 20px; top: 16px; display: flex; gap: 4px; font-size: .9rem; }
+#tools { position: fixed; right: 20px; top: 16px; max-width: calc(100vw - 40px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; font-size: .9rem; }
 #tools button { padding: 8px 12px; border-radius: 999px; color: var(--ink); text-shadow: 0 1px 8px #000; }
 #tools button:hover { background: rgb(243 241 236 / .14); }
 #coach { position: fixed; left: 50%; bottom: 34px; transform: translate(-50%, 12px); text-align: center; width: min(92vw, 40em); opacity: 0; visibility: hidden; transition: opacity .5s, transform .5s, visibility .5s; text-shadow: 0 1px 14px #000, 0 0 3px #000; }
@@ -59,7 +59,7 @@ dialog p { margin-top: 14px; }
 .keys kbd { color: var(--ink); font-weight: 700; margin-left: 12px; }
 .keys kbd:first-child { margin-left: 0; }
 #help-close, #spells-close { margin-top: 14px; padding: 11px 24px; border-radius: 999px; background: var(--ink); color: #14100c; font-weight: 650; }
-@media (max-width: 640px) { #dock { left: 6px; } #dock kbd { display: none; } #tools { right: 6px; } #tools button { padding: 8px; } }
+@media (max-width: 640px) { #dock { left: 6px; } #dock kbd { display: none; } #tools { right: 6px; top: 8px; max-width: calc(100vw - 12px); gap: 0; } #tools button { padding: 8px; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
 
 #tuto { position: fixed; right: 16px; top: 64px; bottom: 16px; width: 330px; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: auto; border-radius: 14px; background: rgb(12 18 23 / .9); color-scheme: dark; }

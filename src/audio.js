@@ -1,11 +1,14 @@
 // Ambiance sonore entièrement synthétisée : une nappe par élément, plus des impacts.
+const MUSIC = { url: new URL('../vendor/music/moongate.mp3', import.meta.url), loop: 153.6, volume: 0.35 };
+
 export class Sound {
-  constructor() { this.on = true; }
+  constructor() { this.on = true; this.musicOn = true; }
 
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const c = this.ctx = new AudioContext();
     this.master = c.createGain(); this.master.gain.value = this.on ? 0.5 : 0;
+    this.music = c.createGain(); this.music.gain.value = 0; this.music.connect(c.destination); if (this.musicOn) this.loadMusic();
     const comp = c.createDynamicsCompressor(); this.master.connect(comp).connect(c.destination);
     const len = c.sampleRate * 3, buf = this.noise = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -51,12 +54,12 @@ export class Sound {
     s.connect(f).connect(n).connect(this.master); s.start(t); s.stop(t + 1.3);
   }
 
-  chirp() { // cri aigu du Chidori
+  crack() { // claquement du fouet
     if (!this.ctx) return;
-    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), hz = 2200 + Math.random() * 2600;
-    o.type = 'square'; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(hz * 1.6, t + 0.04);
-    g.gain.setValueAtTime(0.022, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.055);
-    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.06);
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise;
+    f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(700, t + 0.18);
+    g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 2); s.stop(t + 0.25);
   }
 
   chime(i) {
@@ -69,6 +72,23 @@ export class Sound {
       o.connect(g).connect(this.master); o.start(at); o.stop(at + 1);
     });
   }
+
+  // Musique de fond, indépendante des effets. Chargée une seule fois, et seulement si elle est activée.
+  async loadMusic() {
+    if (this.track) return;
+    const src = this.track = this.ctx.createBufferSource();
+    try {
+      const r = await fetch(MUSIC.url); if (!r.ok) throw new Error(`musique : ${r.status}`);
+      src.buffer = await this.ctx.decodeAudioData(await r.arrayBuffer());
+      // le fichier reprend son début à la fin : boucler à l'intérieur évite le blanc ajouté par le MP3
+      src.loop = true; src.loopStart = 0.2; src.loopEnd = 0.2 + MUSIC.loop; src.connect(this.music); src.start();
+      this.fadeMusic(1.5);
+    } catch (e) { console.warn(e); this.track = null; }
+  }
+
+  fadeMusic(k) { this.music.gain.setTargetAtTime(this.musicOn ? MUSIC.volume : 0, this.ctx.currentTime, k); }
+
+  setMusic(on) { this.musicOn = on; if (!this.ctx) return; if (on) this.loadMusic(); this.fadeMusic(0.25); }
 
   toggle() { this.on = !this.on; this.master?.gain.setTargetAtTime(this.on ? 0.5 : 0, this.ctx.currentTime, 0.05); return this.on; }
   pause(p) { if (this.ctx) p ? this.ctx.suspend() : this.ctx.resume(); }

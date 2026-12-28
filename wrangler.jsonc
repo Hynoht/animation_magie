@@ -1,0 +1,22 @@
+{
+	// Hébergement gratuit chez Cloudflare : fichiers du site + petit compteur de visites (server/index.js).
+	"name": "maitre-des-elements",
+	"main": "server/index.js",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": ".",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "visites"
+		}
+	],
+	"observability": {
+		"enabled": false
+	} // aucun journal des requêtes
+}

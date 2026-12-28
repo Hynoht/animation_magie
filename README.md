@@ -6,6 +6,7 @@ Feu, eau, air, foudre et cosmos contrôlés à la main via la webcam (Three.js +
 
 Aucune installation ni connexion : les bibliothèques et le modèle sont dans `vendor/`. L'image de la caméra reste sur la machine.
 `?q=0`, `?q=1` ou `?q=2` force la qualité Éco, Équilibré ou Maximum (touche Q dans l'application).
+La détection des mains tourne sur le GPU ; `?delegate=CPU` la force sur le processeur.
 
 | Fichier | Rôle |
 |---|---|
@@ -15,12 +16,21 @@ Aucune installation ni connexion : les bibliothèques et le modèle sont dans `v
 | `src/particles.js` | particules 3D sur GPU, formes, serpent, tornades |
 | `src/visuals.js` | webcam rééclairée, orbes, sceaux, éclairs |
 | `src/spells.js` | sorts : détection des enchaînements et effets |
-| `src/jutsu.js` | techniques inspirées de Naruto, dont le multiclonage détouré |
+| `src/sorcery.js` | arts mystiques à deux mains : lasso, fouet, sceau carré, bandes, doubles détourés |
 | `src/tracer.js` | reconnaissance des cercles |
 | `src/tutorial.js` | tutoriel animé et retour caméra |
-| `src/audio.js` | son synthétisé |
+| `src/audio.js` | son synthétisé et musique de fond (Moongate, Tsorthan Grove, CC0) |
 
 Seuils des gestes : `classify()` dans `src/hands.js`. Niveaux de qualité : `QUALITY` dans `src/main.js`.
+
+## Mettre en ligne (gratuit, Cloudflare)
+
+    npx wrangler login
+    npx wrangler deploy
+    npx wrangler secret put STATS_KEY   # clé de la page /stats
+
+`server/index.js` compte les visites : un total par jour et par pays, rien d'autre. `_headers` interdit tout envoi vers un autre site ;
+si l'importmap de `index.html` change, son empreinte `sha256` dans `_headers` doit être recalculée.
 
 ## Aussi dans ce dépôt
 
